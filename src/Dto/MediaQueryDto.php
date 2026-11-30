@@ -12,10 +12,10 @@ class MediaQueryDto
     public function __construct(
         #[QueryFilter(expr: Comparison::CONTAINS)]
         public readonly ?string $name = null,
-        #[QueryFilter]
-        public readonly ?string $extension = null,
-        #[QueryFilter]
-        public readonly ?string $mime = null,
+        #[QueryFilter(expr: Comparison::IN)]
+        public readonly string|array|null $extension = null,
+        #[QueryFilter(expr: Comparison::IN)]
+        public readonly string|array|null $mime = null,
         #[QueryFilter(field: 'mime', expr: Comparison::STARTS_WITH)]
         public readonly ?string $type = null,
     ) {

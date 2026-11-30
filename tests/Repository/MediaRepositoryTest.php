@@ -33,6 +33,16 @@ class MediaRepositoryTest extends TestCase
             'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime LIKE :mime ORDER BY m.lastUploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto(type: 'image'))->getDQL()
         );
+
+        static::assertSame(
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.extension IN(:extension) ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            $repository->createQueryBuilderFromDto('m', new MediaQueryDto(extension: 'jpg'))->getDQL()
+        );
+
+        static::assertSame(
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime IN(:mime) ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            $repository->createQueryBuilderFromDto('m', new MediaQueryDto(mime: ['image/jpeg', 'image/png']))->getDQL()
+        );
     }
 
     public function testCreateQueryBuilderWithOrderBy(): void
