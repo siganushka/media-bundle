@@ -42,6 +42,7 @@ class MediaNormalizerTest extends TestCase
             'size' => '1.5 KB',
             'width' => 300,
             'height' => null,
+            'lastUploadedAt' => null,
             'createdAt' => null,
         ], $this->normalizer->normalize($media, context: [
             MediaNormalizer::AS_REFERENCE => false,

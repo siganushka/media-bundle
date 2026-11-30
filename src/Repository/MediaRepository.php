@@ -28,7 +28,11 @@ class MediaRepository extends GenericEntityRepository
     {
         $criteria = self::createCriteriaFromDto($dto);
 
-        $qb = $this->createQueryBuilderWithOrderBy($alias);
+        $qb = $this->createQueryBuilder($alias)
+            ->addOrderBy(\sprintf('%s.lastUploadedAt', $alias), 'DESC')
+            ->addOrderBy(\sprintf('%s.id', $alias), 'DESC')
+        ;
+
         $qb->addCriteria($criteria);
 
         return $qb;

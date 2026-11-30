@@ -12,6 +12,7 @@ use Siganushka\MediaBundle\Utils\FileUtils;
 
 #[ORM\MappedSuperclass(repositoryClass: MediaRepository::class)]
 #[ORM\UniqueConstraint(columns: ['hash'])]
+#[ORM\Index(columns: ['last_uploaded_at', 'id'])]
 abstract class AbstractMedia implements MediaInterface
 {
     use CreatableTrait;
@@ -47,6 +48,9 @@ abstract class AbstractMedia implements MediaInterface
 
     #[ORM\Column(nullable: true)]
     protected ?int $height = null;
+
+    #[ORM\Column(nullable: true)]
+    protected ?\DateTimeImmutable $lastUploadedAt = null;
 
     public function getId(): ?int
     {
@@ -151,6 +155,18 @@ abstract class AbstractMedia implements MediaInterface
     public function setHeight(?int $height): static
     {
         $this->height = $height;
+
+        return $this;
+    }
+
+    public function getLastUploadedAt(): ?\DateTimeImmutable
+    {
+        return $this->lastUploadedAt;
+    }
+
+    public function setLastUploadedAt(\DateTimeImmutable $lastUploadedAt): static
+    {
+        $this->lastUploadedAt = $lastUploadedAt;
 
         return $this;
     }

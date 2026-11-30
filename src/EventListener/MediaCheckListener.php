@@ -18,6 +18,12 @@ class MediaCheckListener
     public function __invoke(MediaSaveEvent $event): void
     {
         $media = $this->repository->findOneByHash($event->getHash());
-        $media && $event->setMedia($media)->stopPropagation();
+        if (null === $media) {
+            return;
+        }
+
+        $media->setLastUploadedAt(new \DateTimeImmutable());
+
+        $event->setMedia($media)->stopPropagation();
     }
 }

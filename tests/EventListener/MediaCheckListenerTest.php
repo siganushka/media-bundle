@@ -28,6 +28,7 @@ class MediaCheckListenerTest extends TestCase
         (new MediaCheckListener($repository))($event);
 
         static::assertSame($media, $event->getMedia());
+        static::assertInstanceOf(\DateTimeImmutable::class, $media->getLastUploadedAt());
         static::assertTrue($event->isPropagationStopped());
     }
 
