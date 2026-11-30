@@ -28,6 +28,11 @@ class MediaRepositoryTest extends TestCase
             'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.name LIKE :name ORDER BY m.lastUploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto('foo'))->getDQL()
         );
+
+        static::assertSame(
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime LIKE :mime ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            $repository->createQueryBuilderFromDto('m', new MediaQueryDto(type: 'image'))->getDQL()
+        );
     }
 
     public function testCreateQueryBuilderWithOrderBy(): void

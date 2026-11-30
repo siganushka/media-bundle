@@ -16,6 +16,8 @@ class MediaQueryDto
         public readonly ?string $extension = null,
         #[QueryFilter]
         public readonly ?string $mime = null,
+        #[QueryFilter(field: 'mime', expr: Comparison::STARTS_WITH)]
+        public readonly ?string $type = null,
     ) {
     }
 }
