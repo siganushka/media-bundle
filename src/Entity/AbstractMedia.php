@@ -14,6 +14,7 @@ use Siganushka\MediaBundle\Utils\FileUtils;
 #[ORM\UniqueConstraint(columns: ['hash'])]
 #[ORM\Index(columns: ['last_uploaded_at', 'id'])]
 #[ORM\Index(columns: ['mime'])]
+#[ORM\Index(columns: ['extension'])]
 abstract class AbstractMedia implements MediaInterface
 {
     use CreatableTrait;

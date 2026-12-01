@@ -23,7 +23,6 @@ class MediaCheckListener
         }
 
         $media->setLastUploadedAt(new \DateTimeImmutable());
-
         $event->setMedia($media)->stopPropagation();
     }
 }
