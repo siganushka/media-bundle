@@ -24,6 +24,7 @@ class MediaManager implements MediaManagerInterface
 
         $event = new MediaSaveEvent($rule, $file);
         $this->eventDispatcher->dispatch($event);
+        $this->eventDispatcher->dispatch($event, $event::getName($rule));
 
         return $event->getMedia() ?? throw new \RuntimeException('Unable to save file.');
     }

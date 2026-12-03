@@ -53,6 +53,31 @@ class MediaManagerTest extends TestCase
         static::assertSame($media, $manager->save(new Rule('foo'), './tests/Fixtures/php.jpg'));
     }
 
+    public function testSaveDispatchesRuleSpecificEvent(): void
+    {
+        $rule = new Rule('foo');
+        $media = new TestMedia();
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(MediaSaveEvent::class, static function (MediaSaveEvent $event) use ($media): void {
+            $event->setMedia($media);
+        });
+
+        $invoked = [];
+        $dispatcher->addListener(MediaSaveEvent::getName($rule), static function (MediaSaveEvent $event) use (&$invoked, $media): void {
+            static::assertSame($media, $event->getMedia());
+            $invoked[] = 'foo';
+        });
+        $dispatcher->addListener(MediaSaveEvent::getName(new Rule('bar')), static function (MediaSaveEvent $event) use (&$invoked): void {
+            $invoked[] = 'bar';
+        });
+
+        $manager = new MediaManager($this->createMock(RuleRegistry::class), $dispatcher);
+
+        static::assertSame($media, $manager->save($rule, './tests/Fixtures/php.jpg'));
+        static::assertSame(['foo'], $invoked);
+    }
+
     public function testSaveWithoutMediaException(): void
     {
         $this->expectException(\RuntimeException::class);

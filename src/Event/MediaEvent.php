@@ -49,4 +49,13 @@ class MediaEvent extends Event
 
         return new File($file instanceof \SplFileInfo ? $file->getPathname() : $file);
     }
+
+    public static function getName(string|Rule $rule): string
+    {
+        if ($rule instanceof Rule) {
+            $rule = $rule->__toString();
+        }
+
+        return \sprintf('%s.%s', static::class, $rule);
+    }
 }
