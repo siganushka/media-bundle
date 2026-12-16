@@ -6,6 +6,7 @@ namespace Siganushka\MediaBundle\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Knp\Component\Pager\PaginatorInterface;
+use Siganushka\GenericBundle\Dto\PageQueryDto;
 use Siganushka\GenericBundle\Serializer\Normalizer\FormErrorNormalizer;
 use Siganushka\MediaBundle\Dto\MediaQueryDto;
 use Siganushka\MediaBundle\Form\MediaUploadType;
@@ -29,10 +30,10 @@ class MediaController extends AbstractController
     {
     }
 
-    public function getCollection(PaginatorInterface $paginator, #[MapQueryString] MediaQueryDto $dto): Response
+    public function getCollection(PageQueryDto $page, PaginatorInterface $paginator, #[MapQueryString] MediaQueryDto $dto): Response
     {
         $qb = $this->mediaRepository->createQueryBuilderFromDto('m', $dto);
-        $pagination = $paginator->paginate($qb);
+        $pagination = $paginator->paginate($qb, $page->page, $page->size);
 
         return $this->json($pagination, context: [
             MediaNormalizer::AS_REFERENCE => false,
