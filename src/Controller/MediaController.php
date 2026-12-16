@@ -30,7 +30,7 @@ class MediaController extends AbstractController
     {
     }
 
-    public function getCollection(PageQueryDto $page, PaginatorInterface $paginator, #[MapQueryString] MediaQueryDto $dto): Response
+    public function getCollection(PaginatorInterface $paginator, PageQueryDto $page, #[MapQueryString] MediaQueryDto $dto): Response
     {
         $qb = $this->mediaRepository->createQueryBuilderFromDto('m', $dto);
         $pagination = $paginator->paginate($qb, $page->page, $page->size);
