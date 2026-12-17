@@ -19,80 +19,112 @@ class MediaResizeListener
     public function __invoke(MediaSaveEvent $event): void
     {
         $rule = $event->getRule();
-        $file = $event->getFile();
-
-        try {
-            $rule->resizeToMaxWidth && $this->resizeByMaxWidth($file, $rule->resizeToMaxWidth);
-        } catch (\Throwable $th) {
-            $this->logger->error('Error on resize file by max width.', [
-                'msg' => $th->getMessage(),
-            ]);
+        if (!$rule->resizeToMaxWidth && !$rule->resizeToMaxHeight) {
+            return;
         }
 
         try {
-            $rule->resizeToMaxHeight && $this->resizeByMaxHeight($file, $rule->resizeToMaxHeight);
+            $this->resize(
+                $event->getFile(),
+                $rule->resizeToMaxWidth,
+                $rule->resizeToMaxHeight,
+            );
         } catch (\Throwable $th) {
-            $this->logger->error('Error on resize file by max height.', [
+            $this->logger->error('Error on resize file.', [
                 'msg' => $th->getMessage(),
             ]);
         }
     }
 
-    private function resizeByMaxWidth(\SplFileInfo $file, int $maxWidth): void
+    private function resize(\SplFileInfo $file, ?int $maxWidth, ?int $maxHeight): void
     {
-        [$width, $height] = FileUtils::getImageSize($file);
-        if ($width <= $maxWidth) {
-            return;
+        $pathname = $file->getPathname();
+        if (!is_file($pathname)) {
+            throw new \RuntimeException('File not found.');
         }
 
-        $this->logger->info(\sprintf('Start Resizing %s by max width %d', $file->getPathname(), $maxWidth));
+        $imagick = new \Imagick($pathname);
 
-        $newHeight = (int) round($height * ($maxWidth / $width));
+        try {
+            $orientation = $imagick->getImageOrientation();
+            $needsOrient = !\in_array($orientation, [\Imagick::ORIENTATION_UNDEFINED, \Imagick::ORIENTATION_TOPLEFT], true);
+            if ($needsOrient) {
+                if ($imagick->getNumberImages() > 1) {
+                    foreach ($imagick as $frame) {
+                        $frame->autoOrient();
+                    }
+                } else {
+                    $imagick->autoOrient();
+                }
+            }
 
-        $imagick = new \Imagick($file->getPathname());
-        $imagick->setImageCompressionQuality(85);
-        $imagick->thumbnailImage($maxWidth, $newHeight);
-        $imagick->writeImage($file->getPathname());
+            $width = $imagick->getImageWidth();
+            $height = $imagick->getImageHeight();
 
-        // [important] Clears file status cache
-        clearstatcache(true, $file->getPathname());
+            $ratio = 1.0;
+            if (null !== $maxWidth && $maxWidth > 0 && $width > $maxWidth) {
+                $ratio = min($ratio, $maxWidth / $width);
+            }
+            if (null !== $maxHeight && $maxHeight > 0 && $height > $maxHeight) {
+                $ratio = min($ratio, $maxHeight / $height);
+            }
 
-        [$newWidth, $newHeight] = FileUtils::getImageSize($file);
-        $this->logger->info(\sprintf('Successfully resized %s to max width (%d*%d -> %d*%d).',
-            $file->getPathname(),
-            $width,
-            $height,
-            $newWidth,
-            $newHeight,
-        ));
-    }
+            if ($ratio >= 1.0 && !$needsOrient) {
+                return;
+            }
 
-    private function resizeByMaxHeight(\SplFileInfo $file, int $maxHeight): void
-    {
-        [$width, $height] = FileUtils::getImageSize($file);
-        if ($height <= $maxHeight) {
-            return;
+            $targetWidth = $ratio < 1.0 ? max(1, (int) round($width * $ratio)) : $width;
+            $targetHeight = $ratio < 1.0 ? max(1, (int) round($height * $ratio)) : $height;
+
+            $this->logger->info(\sprintf('Start resizing %s (%d*%d -> %d*%d).',
+                $pathname,
+                $width,
+                $height,
+                $targetWidth,
+                $targetHeight,
+            ));
+
+            if ($imagick->getNumberImages() > 1) {
+                $coalesced = $imagick->coalesceImages();
+                try {
+                    foreach ($coalesced as $frame) {
+                        $frame->setImageCompressionQuality(85);
+                        if ($ratio < 1.0) {
+                            $frame->thumbnailImage($targetWidth, $targetHeight);
+                            $frame->setImagePage($targetWidth, $targetHeight, 0, 0);
+                        }
+                    }
+
+                    $deconstructed = $coalesced->deconstructImages();
+                    try {
+                        $deconstructed->writeImages($pathname, true);
+                    } finally {
+                        $deconstructed->clear();
+                    }
+                } finally {
+                    $coalesced->clear();
+                }
+            } else {
+                $imagick->setImageCompressionQuality(85);
+                if ($ratio < 1.0) {
+                    $imagick->thumbnailImage($targetWidth, $targetHeight);
+                }
+                $imagick->writeImage($pathname);
+            }
+
+            // [important] Clears file status cache
+            clearstatcache(true, $pathname);
+
+            [$newWidth, $newHeight] = FileUtils::getImageSize($file);
+            $this->logger->info(\sprintf('Successfully resized %s (%d*%d -> %d*%d).',
+                $pathname,
+                $width,
+                $height,
+                $newWidth,
+                $newHeight,
+            ));
+        } finally {
+            $imagick->clear();
         }
-
-        $this->logger->info(\sprintf('Start Resizing %s by max height %d', $file->getPathname(), $maxHeight));
-
-        $newWidth = (int) round($width * ($maxHeight / $height));
-
-        $imagick = new \Imagick($file->getPathname());
-        $imagick->setImageCompressionQuality(85);
-        $imagick->thumbnailImage($newWidth, $maxHeight);
-        $imagick->writeImage($file->getPathname());
-
-        // [important] Clears file status cache
-        clearstatcache(true, $file->getPathname());
-
-        [$newWidth, $newHeight] = FileUtils::getImageSize($file);
-        $this->logger->info(\sprintf('Successfully resized %s to max height (%d*%d -> %d*%d).',
-            $file->getPathname(),
-            $width,
-            $height,
-            $newWidth,
-            $newHeight,
-        ));
     }
 }

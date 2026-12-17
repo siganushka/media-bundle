@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siganushka\MediaBundle\Tests\EventListener;
 
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Siganushka\MediaBundle\Event\MediaSaveEvent;
 use Siganushka\MediaBundle\EventListener\MediaResizeListener;
@@ -116,5 +117,112 @@ class MediaResizeListenerTest extends TestCase
         static::assertNotSame($size, $file->getSize());
 
         unlink($target);
+    }
+
+    public function testResizeBothWidthAndHeightInSinglePass(): void
+    {
+        $origin = './tests/Fixtures/portrait.jpg';
+        $target = \sprintf('%s/media_resize_both_%s.jpg', sys_get_temp_dir(), uniqid());
+        copy($origin, $target);
+
+        $file = new \SplFileInfo($target);
+        // portrait.jpg is 300x500; with maxWidth=200 and maxHeight=250, ratio is min(200/300, 250/500) = 0.5 -> 150x250
+        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 200, resizeToMaxHeight: 250), $file));
+
+        [$width, $height] = FileUtils::getImageSize($file);
+        static::assertSame(150, $width);
+        static::assertSame(250, $height);
+
+        unlink($target);
+    }
+
+    public function testAutoOrientBeforeResizing(): void
+    {
+        $target = \sprintf('%s/media_resize_orient_%s.jpg', sys_get_temp_dir(), uniqid());
+        $imagick = new \Imagick('./tests/Fixtures/landscape.jpg');
+        // landscape.jpg is 500x300; attach EXIF Orientation=6 (90° CW) so visual size is 300x500
+        $exif = "Exif\0\0".pack('a2vV', 'II', 42, 8).pack('v', 1).pack('vvVV', 0x0112, 3, 1, \Imagick::ORIENTATION_RIGHTTOP).pack('V', 0);
+        $imagick->setImageProfile('exif', $exif);
+        $imagick->setImageOrientation(\Imagick::ORIENTATION_RIGHTTOP);
+        $imagick->writeImage($target);
+        $imagick->clear();
+
+        $file = new \SplFileInfo($target);
+        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 250), $file));
+
+        [$width, $height] = FileUtils::getImageSize($file);
+        static::assertSame(150, $width);
+        static::assertSame(250, $height);
+
+        $result = new \Imagick($target);
+        static::assertContains($result->getImageOrientation(), [\Imagick::ORIENTATION_TOPLEFT, \Imagick::ORIENTATION_UNDEFINED]);
+        $result->clear();
+
+        unlink($target);
+    }
+
+    public function testResizeAnimatedGifPreservesFrames(): void
+    {
+        $target = \sprintf('%s/media_resize_anim_%s.gif', sys_get_temp_dir(), uniqid());
+
+        $anim = new \Imagick();
+        $anim->setFormat('gif');
+        for ($i = 0; $i < 2; ++$i) {
+            $frame = new \Imagick();
+            $frame->newImage(200, 100, new \ImagickPixel(0 === $i ? 'red' : 'blue'), 'gif');
+            $frame->setImageDelay(10);
+            $anim->addImage($frame);
+            $frame->clear();
+        }
+        $anim->writeImages($target, true);
+        $anim->clear();
+
+        $file = new \SplFileInfo($target);
+        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
+
+        $result = new \Imagick($target);
+        static::assertSame(2, $result->getNumberImages());
+        static::assertSame(100, $result->getImageWidth());
+        static::assertSame(50, $result->getImageHeight());
+        $result->clear();
+
+        unlink($target);
+    }
+
+    public function testAutoOrientEvenWhenDimensionsWithinBounds(): void
+    {
+        $target = \sprintf('%s/media_resize_orient_only_%s.jpg', sys_get_temp_dir(), uniqid());
+        $imagick = new \Imagick('./tests/Fixtures/landscape.jpg');
+        $exif = "Exif\0\0".pack('a2vV', 'II', 42, 8).pack('v', 1).pack('vvVV', 0x0112, 3, 1, \Imagick::ORIENTATION_RIGHTTOP).pack('V', 0);
+        $imagick->setImageProfile('exif', $exif);
+        $imagick->setImageOrientation(\Imagick::ORIENTATION_RIGHTTOP);
+        $imagick->writeImage($target);
+        $imagick->clear();
+
+        $file = new \SplFileInfo($target);
+        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 1000, resizeToMaxHeight: 1000), $file));
+
+        [$width, $height] = FileUtils::getImageSize($file);
+        static::assertSame(300, $width);
+        static::assertSame(500, $height);
+
+        unlink($target);
+    }
+
+    public function testLogErrorWhenResizeFails(): void
+    {
+        $target = \sprintf('%s/media_resize_fail_%s.txt', sys_get_temp_dir(), uniqid());
+        file_put_contents($target, 'not an image');
+
+        $event = new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 200), $target);
+        unlink($target);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(static::once())
+            ->method('error')
+            ->with('Error on resize file.', static::isType('array'))
+        ;
+
+        (new MediaResizeListener($logger))($event);
     }
 }
