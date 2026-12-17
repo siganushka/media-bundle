@@ -12,7 +12,7 @@
         {%- if data.mime starts with 'image/' -%}
           <img src="{{ data.url }}" />
         {%- elseif data.mime starts with 'video/' -%}
-          <video src="{{ data.url }}" controls />
+          <video src="{{ data.url }}" controls></video>
         {%- else -%}
           <small>{{ data.name }}</small>
         {%- endif -%}

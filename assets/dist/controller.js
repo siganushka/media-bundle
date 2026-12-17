@@ -28,13 +28,19 @@ export default class extends Controller {
       event.target.disabled = true
       this.dataTarget.value = res.hash
       this.element.classList.add('siganushka-media-uploaded')
+      let preview
       if (res.mime.startsWith('image/')) {
-        this.viewTarget.innerHTML = `<img src="${res.url}" />`
+        preview = document.createElement('img')
+        preview.src = res.url
       } else if (res.mime.startsWith('video/')) {
-        this.viewTarget.innerHTML = `<video src="${res.url}" controls />`
+        preview = document.createElement('video')
+        preview.src = res.url
+        preview.controls = true
       } else {
-        this.viewTarget.innerHTML = `<small>${res.name}</small>`
+        preview = document.createElement('small')
+        preview.textContent = res.name
       }
+      this.viewTarget.replaceChildren(preview)
     }).catch(err => {
       alert(err)
       event.target.disabled = false
