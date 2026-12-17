@@ -29,6 +29,12 @@
         "obs/esdk-obs-php": "^3.0",
         "spatie/image-optimizer": "^1.7"
     },
+    "suggest": {
+        "ext-imagick": "For enabling media image resizing.",
+        "aliyuncs/oss-sdk-php": "For using Aliyun OSS storage.",
+        "obs/esdk-obs-php": "For using Huawei OBS storage.",
+        "spatie/image-optimizer": "For enabling media image quality optimization."
+    },
     "autoload": {
         "psr-4": {
             "Siganushka\\MediaBundle\\": "src/"

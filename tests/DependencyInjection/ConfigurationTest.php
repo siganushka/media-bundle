@@ -52,7 +52,7 @@ class ConfigurationTest extends TestCase
             'naming' => '[yyyy][mm]/[hash].[ext]',
             'rules' => [
                 'foo' => [
-                    'constraint_options' => ['maxSize' => '2MB'],
+                    'constraint_options' => ['maxSize' => '2M'],
                 ],
                 'bar' => [
                     'constraint' => 'image',
@@ -67,7 +67,7 @@ class ConfigurationTest extends TestCase
         static::assertSame($processedConfig['naming'], $config['naming']);
 
         static::assertSame($processedConfig['rules']['foo']['constraint'], File::class);
-        static::assertSame($processedConfig['rules']['foo']['constraint_options'], ['maxSize' => '2MB']);
+        static::assertSame($processedConfig['rules']['foo']['constraint_options'], ['maxSize' => '2M']);
         static::assertSame($processedConfig['rules']['foo']['resize'], ['enabled' => false, 'max_width' => 3840, 'max_height' => 8640]);
         static::assertSame($processedConfig['rules']['foo']['optimize'], ['enabled' => false, 'quality' => 90]);
 

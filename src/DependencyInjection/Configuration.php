@@ -92,7 +92,7 @@ class Configuration implements ConfigurationInterface
                     ->example([
                         'foo' => [
                             'constraint' => 'file',
-                            'constraint_options' => ['maxSize' => '2MB'],
+                            'constraint_options' => ['maxSize' => '2M'],
                         ],
                         'bar' => [
                             'constraint' => 'image',
