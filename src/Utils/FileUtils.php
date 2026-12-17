@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Siganushka\MediaBundle\Utils;
 
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 
 class FileUtils
@@ -20,11 +21,19 @@ class FileUtils
     public static function createFromUrl(string $url, int $timeout = 60): string
     {
         $curl = curl_init();
-        if (false === $curl || empty($url)) {
+        if (false === $curl || '' === $url) {
             throw new \RuntimeException('Failed to initialize CURL.');
         }
 
+        $scheme = parse_url($url, \PHP_URL_SCHEME);
+        if (!\is_string($scheme) || !\in_array(strtolower($scheme), ['http', 'https'], true)) {
+            throw new \InvalidArgumentException('Invalid URL scheme.');
+        }
+
+        $protocols = \CURLPROTO_HTTP | \CURLPROTO_HTTPS;
         curl_setopt($curl, \CURLOPT_URL, $url);
+        curl_setopt($curl, \CURLOPT_PROTOCOLS, $protocols);
+        curl_setopt($curl, \CURLOPT_REDIR_PROTOCOLS, $protocols);
         curl_setopt($curl, \CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($curl, \CURLOPT_RETURNTRANSFER, true);
         curl_setopt($curl, \CURLOPT_FAILONERROR, false);
@@ -35,13 +44,21 @@ class FileUtils
             throw new \RuntimeException(curl_error($curl));
         }
 
-        return self::createFromContent($content, pathinfo($url, \PATHINFO_BASENAME));
+        $statusCode = (int) curl_getinfo($curl, \CURLINFO_HTTP_CODE);
+        if ($statusCode < 200 || $statusCode >= 300) {
+            throw new \RuntimeException(\sprintf('HTTP request failed with status code %d.', $statusCode));
+        }
+
+        $urlPath = (string) parse_url($url, \PHP_URL_PATH);
+        $fileName = '' !== $urlPath && '/' !== $urlPath ? rawurldecode(self::extractBasename($urlPath)) : null;
+
+        return self::createFromContent($content, '' !== $fileName ? $fileName : null);
     }
 
     /**
      * Create file from Data URI.
      *
-     * @see https://en.wikipedia.org/wiki/Data_URI_scheme
+     * @see https://en.wikipedia.org/en-US/wiki/Data_URI_scheme
      * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URLs
      * @see https://github.com/symfony/serializer/blob/7.4/Normalizer/DataUriNormalizer.php#L88
      *
@@ -50,18 +67,35 @@ class FileUtils
      */
     public static function createFromDataUri(string $dataUri, ?string $fileName = null): string
     {
-        if (!preg_match('/^data:([a-z0-9][a-z0-9\!\#\$\&\-\^\_\+\.]{0,126}\/[a-z0-9][a-z0-9\!\#\$\&\-\^\_\+\.]{0,126}(;[a-z0-9\-]+\=[a-z0-9\-]+)?)?(;base64)?,[a-z0-9\!\$\&\\\'\,\(\)\*\+\;\=\-\.\_\~\:\@\/\?\%\s]*\s*$/i', $dataUri)) {
+        if (!str_starts_with($dataUri, 'data:')) {
             throw new \InvalidArgumentException('Invalid data URI file.');
         }
 
-        [, $content] = array_pad(explode(',', $dataUri), 3, null);
-        if (null === $content) {
+        $commaPos = strpos($dataUri, ',');
+        if (false === $commaPos) {
             throw new \InvalidArgumentException('Invalid data URI file.');
         }
 
-        $data = base64_decode($content, true);
-        if (false === $data) {
+        $meta = substr($dataUri, 5, $commaPos - 5);
+        $content = substr($dataUri, $commaPos + 1);
+
+        $isBase64 = false;
+        if (str_ends_with(strtolower($meta), ';base64')) {
+            $isBase64 = true;
+            $meta = substr($meta, 0, -7);
+        }
+
+        if ('' !== $meta && !preg_match('/^[a-z0-9][a-z0-9!#$&\-\^_+.]*\/[a-z0-9][a-z0-9!#$&\-\^_+.]*(;[a-z0-9\-]+=[a-z0-9\-]+)*$/i', $meta)) {
             throw new \InvalidArgumentException('Invalid data URI file.');
+        }
+
+        if ($isBase64) {
+            $data = base64_decode($content, true);
+            if (false === $data) {
+                throw new \InvalidArgumentException('Invalid data URI file.');
+            }
+        } else {
+            $data = rawurldecode($content);
         }
 
         return self::createFromContent($data, $fileName);
@@ -75,9 +109,15 @@ class FileUtils
      */
     public static function createFromContent(string $content, ?string $fileName = null): string
     {
-        $file = Path::join(sys_get_temp_dir(), $fileName ?? uniqid());
+        if (null !== $fileName) {
+            $fileName = trim(self::extractBasename($fileName));
+        }
 
-        if (false === file_put_contents($file, $content)) {
+        $file = (null === $fileName || '' === $fileName || '.' === $fileName || '..' === $fileName)
+            ? (new Filesystem())->tempnam(sys_get_temp_dir(), 'siganushka_media_')
+            : Path::join(sys_get_temp_dir(), $fileName);
+
+        if (false === @file_put_contents($file, $content)) {
             throw new \RuntimeException('Failed to save file.');
         }
 
@@ -94,12 +134,41 @@ class FileUtils
      */
     public static function normalizeFilename(string $filename, int $maxLength = 32): string
     {
-        $normalized = mb_substr(pathinfo($filename, \PATHINFO_FILENAME), 0, $maxLength);
-        if ($extension = pathinfo($filename, \PATHINFO_EXTENSION)) {
+        $basename = self::extractBasename($filename);
+        $basename = (string) preg_replace('/[\x00-\x1F\x7F<>:"\/\\\\|?*]+/u', '', $basename);
+
+        [$name, $extension] = self::splitNameAndExtension($basename);
+
+        $normalized = mb_substr($name, 0, $maxLength);
+        if ('' !== $extension) {
             $normalized .= '.'.$extension;
         }
 
         return str_replace(' ', '-', $normalized);
+    }
+
+    /**
+     * Split file basename into filename and extension in a locale-independent way.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function splitNameAndExtension(string $filename): array
+    {
+        $basename = self::extractBasename($filename);
+        $dotPos = strrpos($basename, '.');
+        if (false === $dotPos) {
+            return [$basename, ''];
+        }
+
+        return [substr($basename, 0, $dotPos), substr($basename, $dotPos + 1)];
+    }
+
+    private static function extractBasename(string $path): string
+    {
+        $clean = str_replace('\\', '/', $path);
+        $slashPos = strrpos($clean, '/');
+
+        return false === $slashPos ? $clean : substr($clean, $slashPos + 1);
     }
 
     /**
