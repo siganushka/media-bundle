@@ -32,7 +32,7 @@ class MediaRepository extends GenericEntityRepository
         }
 
         return parent::createQueryBuilderWithOrderBy($alias, $indexBy, $orderBy)
-            ->orderBy(\sprintf('%s.lastUploadedAt', $alias), $orderBy)
+            ->orderBy(\sprintf('%s.uploadedAt', $alias), $orderBy)
             ->addOrderBy(\sprintf('%s.id', $alias), $orderBy)
         ;
     }

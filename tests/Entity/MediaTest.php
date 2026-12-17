@@ -22,7 +22,7 @@ class MediaTest extends TestCase
         static::assertNull($media->getSize());
         static::assertNull($media->getWidth());
         static::assertNull($media->getHeight());
-        static::assertNull($media->getLastUploadedAt());
+        static::assertNull($media->getUploadedAt());
 
         $media
             ->setHash('test_hash')
@@ -33,7 +33,7 @@ class MediaTest extends TestCase
             ->setBytes(1536)
             ->setWidth(300)
             ->setHeight(200)
-            ->setLastUploadedAt($lastUploadedAt = new \DateTimeImmutable())
+            ->setUploadedAt($uploadedAt = new \DateTimeImmutable())
         ;
 
         static::assertSame('test_hash', $media->getHash());
@@ -45,7 +45,7 @@ class MediaTest extends TestCase
         static::assertSame('1.5 KB', $media->getSize());
         static::assertSame(300, $media->getWidth());
         static::assertSame(200, $media->getHeight());
-        static::assertSame($lastUploadedAt, $media->getLastUploadedAt());
+        static::assertSame($uploadedAt, $media->getUploadedAt());
 
         static::assertSame('http://localhost/foo/bar.jpg?hash=test_hash', (string) $media);
     }

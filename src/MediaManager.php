@@ -32,7 +32,7 @@ class MediaManager implements MediaManagerInterface
 
             $media = $this->repository->findOneByHash($event->getHash());
             if ($media) {
-                return $media->setLastUploadedAt(new \DateTimeImmutable());
+                return $media->setUploadedAt(new \DateTimeImmutable());
             }
 
             $this->eventDispatcher->dispatch($event);

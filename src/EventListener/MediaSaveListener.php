@@ -54,7 +54,7 @@ class MediaSaveListener
         $media->setWidth($width);
         $media->setHeight($height);
         $media->setUrl($mediaUrl);
-        $media->setLastUploadedAt(new \DateTimeImmutable());
+        $media->setUploadedAt(new \DateTimeImmutable());
 
         $event->setMedia($media);
     }

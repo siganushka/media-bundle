@@ -42,7 +42,7 @@ interface MediaInterface extends CreatableInterface, \Stringable
 
     public function setHeight(?int $height): static;
 
-    public function getLastUploadedAt(): ?\DateTimeImmutable;
+    public function getUploadedAt(): ?\DateTimeImmutable;
 
-    public function setLastUploadedAt(\DateTimeImmutable $lastUploadedAt): static;
+    public function setUploadedAt(\DateTimeImmutable $uploadedAt): static;
 }

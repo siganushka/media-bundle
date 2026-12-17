@@ -110,7 +110,7 @@ class MediaManagerTest extends TestCase
         $manager = new MediaManager($this->createMock(RuleRegistry::class), $repository, $dispatcher);
 
         static::assertSame($media, $manager->save(new Rule('foo'), $file));
-        static::assertInstanceOf(\DateTimeImmutable::class, $media->getLastUploadedAt());
+        static::assertInstanceOf(\DateTimeImmutable::class, $media->getUploadedAt());
         static::assertFalse($dispatched);
         static::assertFileDoesNotExist($file);
     }

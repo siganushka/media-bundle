@@ -12,7 +12,7 @@ use Siganushka\MediaBundle\Utils\FileUtils;
 
 #[ORM\MappedSuperclass(repositoryClass: MediaRepository::class)]
 #[ORM\UniqueConstraint(columns: ['hash'])]
-#[ORM\Index(columns: ['last_uploaded_at', 'id'])]
+#[ORM\Index(columns: ['uploaded_at', 'id'])]
 #[ORM\Index(columns: ['mime'])]
 #[ORM\Index(columns: ['extension'])]
 abstract class AbstractMedia implements MediaInterface
@@ -52,7 +52,7 @@ abstract class AbstractMedia implements MediaInterface
     protected ?int $height = null;
 
     #[ORM\Column(nullable: true)]
-    protected ?\DateTimeImmutable $lastUploadedAt = null;
+    protected ?\DateTimeImmutable $uploadedAt = null;
 
     public function getId(): ?int
     {
@@ -161,14 +161,14 @@ abstract class AbstractMedia implements MediaInterface
         return $this;
     }
 
-    public function getLastUploadedAt(): ?\DateTimeImmutable
+    public function getUploadedAt(): ?\DateTimeImmutable
     {
-        return $this->lastUploadedAt;
+        return $this->uploadedAt;
     }
 
-    public function setLastUploadedAt(\DateTimeImmutable $lastUploadedAt): static
+    public function setUploadedAt(\DateTimeImmutable $uploadedAt): static
     {
-        $this->lastUploadedAt = $lastUploadedAt;
+        $this->uploadedAt = $uploadedAt;
 
         return $this;
     }

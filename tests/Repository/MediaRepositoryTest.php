@@ -20,27 +20,27 @@ class MediaRepositoryTest extends TestCase
         $repository = $this->createRepository(TestMedia::class);
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto())->getDQL()
         );
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.name LIKE :name ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.name LIKE :name ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto('foo'))->getDQL()
         );
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime LIKE :mime ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime LIKE :mime ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto(type: 'image'))->getDQL()
         );
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.extension IN(:extension) ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.extension IN(:extension) ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto(extension: 'jpg'))->getDQL()
         );
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime IN(:mime) ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m WHERE m.mime IN(:mime) ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderFromDto('m', new MediaQueryDto(mime: ['image/jpeg', 'image/png']))->getDQL()
         );
     }
@@ -50,12 +50,12 @@ class MediaRepositoryTest extends TestCase
         $repository = $this->createRepository(TestMedia::class);
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.lastUploadedAt DESC, m.id DESC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.uploadedAt DESC, m.id DESC',
             $repository->createQueryBuilderWithOrderBy('m')->getDQL()
         );
 
         static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.lastUploadedAt ASC, m.id ASC',
+            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.uploadedAt ASC, m.id ASC',
             $repository->createQueryBuilderWithOrderBy('m', orderBy: \SortDirection::Ascending)->getDQL()
         );
     }

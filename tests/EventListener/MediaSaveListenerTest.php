@@ -35,7 +35,7 @@ class MediaSaveListenerTest extends TestCase
         static::assertSame(500, $media->getWidth());
         static::assertSame(300, $media->getHeight());
         static::assertSame('http://localhost/foo/bar.jpg', $media->getUrl());
-        static::assertInstanceOf(\DateTimeImmutable::class, $media->getLastUploadedAt());
+        static::assertInstanceOf(\DateTimeImmutable::class, $media->getUploadedAt());
     }
 
     public function testSaveUploadedFile(): void
