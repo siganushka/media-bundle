@@ -31,8 +31,9 @@ class AbstractStorageTest extends TestCase
         $storage = new TestStorage();
 
         $storage->delete('https://example.com/foo/bar.jpg?hash=test');
+        $storage->delete('https://example.com/foo/%E4%B8%AD%E6%96%87.jpg');
 
-        static::assertSame(['/foo/bar.jpg'], $storage->deleted);
+        static::assertSame(['/foo/bar.jpg', '/foo/中文.jpg'], $storage->deleted);
     }
 
     public function testDeleteInvalidUrlException(): void

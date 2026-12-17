@@ -71,4 +71,60 @@ class LocalStorageTest extends TestCase
 
         static::assertFileDoesNotExist(\sprintf('%s/uploads/not-exists.jpg', sys_get_temp_dir()));
     }
+
+    public function testDeleteOutsideStorageDirThrowsException(): void
+    {
+        $storageDir = \sprintf('%s/media_storage_%s', sys_get_temp_dir(), uniqid());
+        $this->filesystem->mkdir($storageDir);
+
+        try {
+            $storage = new LocalStorage($this->urlHelper, $storageDir);
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('outside storage directory');
+
+            $storage->delete('http://localhost/uploads/../../outside.txt');
+        } finally {
+            $this->filesystem->remove($storageDir);
+        }
+    }
+
+    public function testSaveOutsideStorageDirThrowsException(): void
+    {
+        $storageDir = \sprintf('%s/media_storage_%s', sys_get_temp_dir(), uniqid());
+        $sourceFile = $this->filesystem->tempnam(sys_get_temp_dir(), 'test_');
+        $this->filesystem->mkdir($storageDir);
+
+        try {
+            $storage = new LocalStorage($this->urlHelper, $storageDir);
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('outside storage directory');
+
+            $storage->doSave($sourceFile, '../../outside.txt');
+        } finally {
+            @unlink($sourceFile);
+            $this->filesystem->remove($storageDir);
+        }
+    }
+
+    public function testDeleteIgnoresSymlink(): void
+    {
+        $storageDir = \sprintf('%s/media_storage_%s', sys_get_temp_dir(), uniqid());
+        $targetFile = $this->filesystem->tempnam(sys_get_temp_dir(), 'symlink_target_');
+        file_put_contents($targetFile, 'keep me');
+        $this->filesystem->mkdir($storageDir.'/uploads');
+        symlink($targetFile, $storageDir.'/uploads/link.txt');
+
+        try {
+            $storage = new LocalStorage($this->urlHelper, $storageDir);
+            $storage->delete('http://localhost/uploads/link.txt');
+
+            static::assertTrue(is_link($storageDir.'/uploads/link.txt'));
+            static::assertFileExists($targetFile);
+        } finally {
+            @unlink($targetFile);
+            $this->filesystem->remove($storageDir);
+        }
+    }
 }

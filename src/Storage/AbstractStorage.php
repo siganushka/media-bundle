@@ -29,7 +29,7 @@ abstract class AbstractStorage implements StorageInterface
             throw new \RuntimeException('Unable parse file.');
         }
 
-        $this->doDelete($path);
+        $this->doDelete(rawurldecode($path));
     }
 
     abstract public function doSave(string|\SplFileInfo $originFile, string $targetFile): string;

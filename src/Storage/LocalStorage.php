@@ -21,6 +21,10 @@ class LocalStorage extends AbstractStorage
         $file = MediaEvent::getSymfonyFile($originFile);
 
         $filename = Path::join($this->storageDir, $targetFile);
+        if (!Path::isBasePath($this->storageDir, $filename)) {
+            throw new \RuntimeException(\sprintf('Unable to save file "%s" outside storage directory.', $targetFile));
+        }
+
         $pathinfo = pathinfo($filename);
 
         $file->move($pathinfo['dirname'] ?? '', $pathinfo['basename']);
@@ -31,7 +35,11 @@ class LocalStorage extends AbstractStorage
     public function doDelete(string $path): void
     {
         $file = Path::join($this->storageDir, $path);
-        if (is_file($file) && !is_dir($file)) {
+        if (!Path::isBasePath($this->storageDir, $file)) {
+            throw new \RuntimeException(\sprintf('Unable to delete file "%s" outside storage directory.', $path));
+        }
+
+        if (is_file($file) && !is_dir($file) && !is_link($file)) {
             (new Filesystem())->remove($file);
         }
     }
