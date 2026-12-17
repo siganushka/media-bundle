@@ -6,8 +6,10 @@ namespace Siganushka\MediaBundle\Command;
 
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ClassMetadataFactory;
 use Doctrine\Persistence\ManagerRegistry;
+use Siganushka\GenericBundle\Utils\ClassUtils;
 use Siganushka\MediaBundle\MediaManagerInterface;
 use Siganushka\MediaBundle\Model\MediaInterface;
 use Siganushka\MediaBundle\RuleRegistry;
@@ -26,6 +28,8 @@ use Symfony\Component\PropertyAccess\PropertyAccess;
 #[AsCommand('siganushka:media:migrate', 'Migrate existing media data to SiganushkaMediaBundle.')]
 class MigrateCommand extends Command
 {
+    private const BATCH_SIZE = 100;
+
     public function __construct(
         private readonly ManagerRegistry $managerRegistry,
         private readonly RuleRegistry $ruleRegistry,
@@ -69,87 +73,85 @@ class MigrateCommand extends Command
             throw new \InvalidArgumentException(\sprintf('The "to-field" with value "%s" is not mapped for "%s".', $toField, $entityClass));
         }
 
-        $qb = $entityManager->getRepository($entityClass)
+        $classMetadata = $entityManager->getClassMetadata($entityClass);
+        $identifierFields = $classMetadata->getIdentifierFieldNames();
+
+        $countExpr = 1 === \count($identifierFields) ? \sprintf('COUNT(t.%s)', $identifierFields[0]) : 'COUNT(1)';
+        $total = (int) $entityManager->getRepository($entityClass)
             ->createQueryBuilder('t')
-            // ->where(sprintf('t.%s IS NULL', $toField))
-            // ->setMaxResults(10)
+            ->select($countExpr)
+            ->getQuery()
+            ->getSingleScalarResult()
         ;
 
-        $query = $qb->getQuery();
-        /** @var array<int, object> */
-        $result = $query->getResult();
+        $batches = 0 === $total ? [] : $this->fetchEntityBatches($entityManager, $entityClass, $identifierFields, self::BATCH_SIZE);
 
-        $total = \count($result);
         $current = $successfully = 0;
-
         $propertyAccessor = PropertyAccess::createPropertyAccessor();
-        $classMetadata = $entityManager->getClassMetadata($entityClass);
 
-        foreach ($result as $entity) {
-            ++$current;
+        foreach ($batches as $batch) {
+            foreach ($batch as $entity) {
+                ++$current;
 
-            /** @var array<string, string> */
-            $identifiers = $classMetadata->getIdentifierValues($entity);
-            $identifiersAsString = implode('-', $identifiers);
+                /** @var array<string, int|string> */
+                $identifiers = $classMetadata->getIdentifierValues($entity);
+                $identifiersAsString = implode('-', $identifiers);
 
-            $message = \sprintf('[%d/%d] #%d Execute migrate from %s::%s -> %s',
-                $current,
-                $total,
-                $identifiersAsString,
-                $entityClass,
-                $fromField,
-                $toField,
-            );
+                $message = \sprintf('[%d/%d] #%s Execute migrate from %s::%s -> %s',
+                    $current,
+                    $total,
+                    $identifiersAsString,
+                    $entityClass,
+                    $fromField,
+                    $toField,
+                );
 
-            try {
-                $toValue = $propertyAccessor->getValue($entity, $toField);
-            } catch (\Throwable) {
-                $toValue = null;
+                try {
+                    $toValue = $propertyAccessor->getValue($entity, $toField);
+                } catch (\Throwable) {
+                    $toValue = null;
+                }
+
+                if ($toValue instanceof MediaInterface || ($toValue instanceof Collection && $toValue->count())) {
+                    $output->writeln(\sprintf('<comment>%s already migrated.</comment>', $message));
+                    continue;
+                }
+
+                try {
+                    $fromValue = $propertyAccessor->getValue($entity, $fromField);
+                } catch (\Throwable) {
+                    $fromValue = null;
+                }
+
+                if (null === $fromValue) {
+                    $output->writeln(\sprintf('<comment>%s value is empty.</comment>', $message));
+                    continue;
+                }
+
+                if (!\is_string($fromValue)) {
+                    $output->writeln(\sprintf('<comment>%s invalid value.</comment>', $message));
+                    continue;
+                }
+
+                try {
+                    $media = $this->mediaManager->save($ruleAlias, $this->createFile($fromValue));
+                } catch (\Throwable $th) {
+                    $output->writeln(\sprintf('<comment>%s unable to migrate (%s).</comment>', $message, $th->getMessage()));
+                    continue;
+                }
+
+                $isCollection = $this->isCollectionField($classMetadata, $entity, $toField);
+                $propertyAccessor->setValue($entity, $toField, $isCollection ? [$media] : $media);
+
+                $entityManager->persist($media);
+                $entityManager->flush();
+
+                $output->writeln(\sprintf('<info>%s is successfully.</info>', $message));
+                ++$successfully;
             }
 
-            if ($toValue instanceof MediaInterface || ($toValue instanceof Collection && $toValue->count())) {
-                $output->writeln(\sprintf('<comment>%s already migrated.</comment>', $message));
-                continue;
-            }
-
-            try {
-                $fromValue = $propertyAccessor->getValue($entity, $fromField);
-            } catch (\Throwable) {
-                $fromValue = null;
-            }
-
-            if (null === $fromValue) {
-                $output->writeln(\sprintf('<comment>%s value is empty.</comment>', $message));
-                continue;
-            }
-
-            if (!\is_string($fromValue)) {
-                $output->writeln(\sprintf('<comment>%s invalid value.</comment>', $message));
-                continue;
-            }
-
-            try {
-                $media = $this->mediaManager->save($ruleAlias, $this->createFile($fromValue));
-            } catch (\Throwable $th) {
-                $output->writeln(\sprintf('<comment>%s unable to migrate (%s).</comment>', $message, $th->getMessage()));
-                continue;
-            }
-
-            $ref = new \ReflectionProperty($entity, $toField);
-            $type = $ref->getType();
-            $typeName = $type && $type instanceof \ReflectionNamedType ? $type->getName() : null;
-
-            $propertyAccessor->setValue($entity, $toField, Collection::class === $typeName ? [$media] : $media);
-
-            $entityManager->persist($media);
-            $entityManager->flush();
-
-            $output->writeln(\sprintf('<info>%s is successfully.</info>', $message));
-            ++$successfully;
+            $entityManager->clear();
         }
-
-        // Clear entity manager
-        $entityManager->clear();
 
         $output->writeln(\sprintf('<info>A total of %d items, %d items was migrated.</info>', $total, $successfully));
 
@@ -183,7 +185,11 @@ class MigrateCommand extends Command
 
     protected function createFile(string $value): string
     {
-        if (str_contains($value, '://') || str_starts_with($value, '//')) {
+        if (str_starts_with($value, '//')) {
+            $value = 'https:'.$value;
+        }
+
+        if (str_contains($value, '://')) {
             return FileUtils::createFromUrl($value);
         }
 
@@ -192,10 +198,115 @@ class MigrateCommand extends Command
             throw new \InvalidArgumentException('invalid file like');
         }
 
-        $targetFile = \sprintf('%s/%s', sys_get_temp_dir(), pathinfo($originFile, \PATHINFO_BASENAME));
+        [$name, $ext] = FileUtils::splitNameAndExtension($originFile);
+        $basename = '' !== $ext ? \sprintf('%s.%s', $name, $ext) : $name;
+
+        $targetFile = \sprintf('%s/%s', sys_get_temp_dir(), $basename);
         (new Filesystem())->copy($originFile, $targetFile, true);
 
         return $targetFile;
+    }
+
+    /**
+     * @param ClassMetadata<object> $classMetadata
+     */
+    private function isCollectionField(ClassMetadata $classMetadata, object $entity, string $field): bool
+    {
+        if ($classMetadata->hasAssociation($field)) {
+            return $classMetadata->isCollectionValuedAssociation($field);
+        }
+
+        $refClass = new \ReflectionClass(ClassUtils::getRealClass($entity));
+        while ($refClass && !$refClass->hasProperty($field)) {
+            $refClass = $refClass->getParentClass();
+        }
+
+        if (!$refClass) {
+            return false;
+        }
+
+        $type = $refClass->getProperty($field)->getType();
+        $typeName = $type instanceof \ReflectionNamedType ? $type->getName() : null;
+
+        return null !== $typeName && is_a($typeName, Collection::class, true);
+    }
+
+    /**
+     * @param class-string       $entityClass
+     * @param array<int, string> $identifierFields
+     *
+     * @return iterable<int, array<int, object>>
+     */
+    private function fetchEntityBatches(EntityManagerInterface $entityManager, string $entityClass, array $identifierFields, int $batchSize): iterable
+    {
+        $repository = $entityManager->getRepository($entityClass);
+
+        if (1 === \count($identifierFields)) {
+            $idField = $identifierFields[0];
+            $lastId = null;
+
+            while (true) {
+                $idsQb = $repository->createQueryBuilder('t')
+                    ->select(\sprintf('t.%s', $idField))
+                    ->orderBy(\sprintf('t.%s', $idField), 'ASC')
+                    ->setMaxResults($batchSize)
+                ;
+
+                if (null !== $lastId) {
+                    $idsQb
+                        ->where(\sprintf('t.%s > :lastId', $idField))
+                        ->setParameter('lastId', $lastId)
+                    ;
+                }
+
+                /** @var list<int|string> $ids */
+                $ids = $idsQb->getQuery()->getSingleColumnResult();
+                if ([] === $ids) {
+                    break;
+                }
+
+                $lastId = end($ids);
+
+                /** @var array<int, object> $entities */
+                $entities = $repository->createQueryBuilder('t')
+                    ->where(\sprintf('t.%s IN (:ids)', $idField))
+                    ->setParameter('ids', $ids)
+                    ->orderBy(\sprintf('t.%s', $idField), 'ASC')
+                    ->getQuery()
+                    ->getResult()
+                ;
+
+                yield $entities;
+            }
+
+            return;
+        }
+
+        $offset = 0;
+        while (true) {
+            $qb = $repository->createQueryBuilder('t')
+                ->setFirstResult($offset)
+                ->setMaxResults($batchSize)
+            ;
+
+            foreach ($identifierFields as $idField) {
+                $qb->addOrderBy(\sprintf('t.%s', $idField), 'ASC');
+            }
+
+            /** @var array<int, object> $entities */
+            $entities = $qb->getQuery()->getResult();
+            if ([] === $entities) {
+                break;
+            }
+
+            yield $entities;
+
+            if (\count($entities) < $batchSize) {
+                break;
+            }
+
+            $offset += \count($entities);
+        }
     }
 
     protected function getEntities(): array
