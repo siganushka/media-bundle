@@ -7,6 +7,7 @@ namespace Siganushka\MediaBundle;
 use Siganushka\MediaBundle\Event\MediaSaveEvent;
 use Siganushka\MediaBundle\Model\MediaInterface;
 use Siganushka\MediaBundle\Repository\MediaRepository;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class MediaManager implements MediaManagerInterface
@@ -26,16 +27,21 @@ class MediaManager implements MediaManagerInterface
 
         $event = new MediaSaveEvent($rule, $file);
 
-        $media = $this->repository->findOneByHash($event->getHash());
-        if (null !== $media) {
-            $media->setLastUploadedAt(new \DateTimeImmutable());
+        try {
+            $media = $this->repository->findOneByHash($event->getHash());
+            if ($media) {
+                return $media->setLastUploadedAt(new \DateTimeImmutable());
+            }
 
-            return $media;
+            $this->eventDispatcher->dispatch($event);
+            $this->eventDispatcher->dispatch($event, $event::getName($rule));
+
+            return $event->getMedia() ?? throw new \RuntimeException('Unable to save file.');
+        } finally {
+            $file = $event->getFile();
+            if ($file->isFile()) {
+                (new Filesystem())->remove($file->getPathname());
+            }
         }
-
-        $this->eventDispatcher->dispatch($event);
-        $this->eventDispatcher->dispatch($event, $event::getName($rule));
-
-        return $event->getMedia() ?? throw new \RuntimeException('Unable to save file.');
     }
 }

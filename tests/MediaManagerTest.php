@@ -12,6 +12,7 @@ use Siganushka\MediaBundle\Rule;
 use Siganushka\MediaBundle\RuleRegistry;
 use Siganushka\MediaBundle\Tests\Fixtures\TestMedia;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Filesystem\Filesystem;
 
 class MediaManagerTest extends TestCase
 {
@@ -19,6 +20,7 @@ class MediaManagerTest extends TestCase
     {
         $rule = new Rule('foo');
         $media = new TestMedia();
+        $file = $this->createFile();
 
         $registry = $this->createMock(RuleRegistry::class);
         $registry->expects(static::once())
@@ -36,12 +38,14 @@ class MediaManagerTest extends TestCase
 
         $manager = new MediaManager($registry, $repository, $dispatcher);
 
-        static::assertSame($media, $manager->save('foo', './tests/Fixtures/php.jpg'));
+        static::assertSame($media, $manager->save('foo', $file));
+        static::assertFileDoesNotExist($file);
     }
 
     public function testSaveWithRuleInstance(): void
     {
         $media = new TestMedia();
+        $file = $this->createFile();
 
         $registry = $this->createMock(RuleRegistry::class);
         $registry->expects(static::never())->method('get');
@@ -55,13 +59,15 @@ class MediaManagerTest extends TestCase
 
         $manager = new MediaManager($registry, $repository, $dispatcher);
 
-        static::assertSame($media, $manager->save(new Rule('foo'), './tests/Fixtures/php.jpg'));
+        static::assertSame($media, $manager->save(new Rule('foo'), $file));
+        static::assertFileDoesNotExist($file);
     }
 
     public function testSaveDispatchesRuleSpecificEvent(): void
     {
         $rule = new Rule('foo');
         $media = new TestMedia();
+        $file = $this->createFile();
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(MediaSaveEvent::class, static function (MediaSaveEvent $event) use ($media): void {
@@ -79,13 +85,15 @@ class MediaManagerTest extends TestCase
 
         $manager = new MediaManager($this->createMock(RuleRegistry::class), $this->createMock(MediaRepository::class), $dispatcher);
 
-        static::assertSame($media, $manager->save($rule, './tests/Fixtures/php.jpg'));
+        static::assertSame($media, $manager->save($rule, $file));
         static::assertSame(['foo'], $invoked);
+        static::assertFileDoesNotExist($file);
     }
 
     public function testSaveReturnsExistingMediaWhenHashMatched(): void
     {
         $media = new TestMedia();
+        $file = $this->createFile();
 
         $repository = $this->createMock(MediaRepository::class);
         $repository->expects(static::once())
@@ -101,17 +109,38 @@ class MediaManagerTest extends TestCase
 
         $manager = new MediaManager($this->createMock(RuleRegistry::class), $repository, $dispatcher);
 
-        static::assertSame($media, $manager->save(new Rule('foo'), './tests/Fixtures/php.jpg'));
+        static::assertSame($media, $manager->save(new Rule('foo'), $file));
         static::assertInstanceOf(\DateTimeImmutable::class, $media->getLastUploadedAt());
         static::assertFalse($dispatched);
+        static::assertFileDoesNotExist($file);
     }
 
     public function testSaveWithoutMediaException(): void
     {
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Unable to save file.');
+        $file = $this->createFile();
 
-        $manager = new MediaManager($this->createMock(RuleRegistry::class), $this->createMock(MediaRepository::class), new EventDispatcher());
-        $manager->save(new Rule('foo'), './tests/Fixtures/php.jpg');
+        try {
+            $manager = new MediaManager($this->createMock(RuleRegistry::class), $this->createMock(MediaRepository::class), new EventDispatcher());
+            $manager->save(new Rule('foo'), $file);
+
+            static::fail('Expected RuntimeException was not thrown.');
+        } catch (\RuntimeException $th) {
+            static::assertSame('Unable to save file.', $th->getMessage());
+        }
+
+        static::assertFileDoesNotExist($file);
+    }
+
+    private function createFile(): string
+    {
+        $file = \sprintf('%s/media_manager_%s.jpg', sys_get_temp_dir(), uniqid());
+        copy('./tests/Fixtures/php.jpg', $file);
+
+        return $file;
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem())->remove(\sprintf('%s/media_manager_*', sys_get_temp_dir()));
     }
 }
