@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Siganushka\MediaBundle\Tests\Doctrine;
 
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Siganushka\MediaBundle\Doctrine\MediaRemoveListener;
 use Siganushka\MediaBundle\Storage\StorageInterface;
 use Siganushka\MediaBundle\Tests\Fixtures\TestMedia;
@@ -16,7 +17,10 @@ class MediaRemoveListenerTest extends TestCase
         $storage = $this->createMock(StorageInterface::class);
         $storage->expects(static::never())->method('delete');
 
-        (new MediaRemoveListener($storage))(new TestMedia());
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(static::never())->method('error');
+
+        (new MediaRemoveListener($storage, $logger))(new TestMedia());
     }
 
     public function testDeleteMediaFile(): void
@@ -30,7 +34,10 @@ class MediaRemoveListenerTest extends TestCase
             ->with('http://localhost/foo/bar.jpg')
         ;
 
-        (new MediaRemoveListener($storage))($media);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(static::never())->method('error');
+
+        (new MediaRemoveListener($storage, $logger))($media);
     }
 
     public function testIgnoreStorageException(): void
@@ -44,7 +51,13 @@ class MediaRemoveListenerTest extends TestCase
             ->willThrowException(new \RuntimeException('Unable to delete file.'))
         ;
 
-        (new MediaRemoveListener($storage))($media);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(static::once())
+            ->method('error')
+            ->with(static::stringContains('Unable to delete media file'))
+        ;
+
+        (new MediaRemoveListener($storage, $logger))($media);
 
         static::assertSame('http://localhost/foo/bar.jpg', $media->getUrl());
     }
