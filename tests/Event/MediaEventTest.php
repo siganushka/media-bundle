@@ -7,6 +7,7 @@ namespace Siganushka\MediaBundle\Tests\Event;
 use PHPUnit\Framework\TestCase;
 use Siganushka\MediaBundle\Event\MediaEvent;
 use Siganushka\MediaBundle\Rule;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\File;
 
 class MediaEventTest extends TestCase
@@ -39,5 +40,24 @@ class MediaEventTest extends TestCase
             (new MediaEvent(new Rule('foo'), $file))->getHash(),
             (new MediaEvent(new Rule('bar'), $file))->getHash()
         );
+    }
+
+    public function testHashSnapshotsSourceFile(): void
+    {
+        $file = \sprintf('%s/media_event_%s.jpg', sys_get_temp_dir(), uniqid());
+        copy('./tests/Fixtures/php.jpg', $file);
+
+        $hash = md5(\sprintf('%s_%32s', 'foo', md5_file($file)));
+        $event = new MediaEvent(new Rule('foo'), $file);
+
+        // 模拟 MediaResizeListener / MediaOptimizeListener 对源文件的原地改写
+        file_put_contents($file, 'modified');
+
+        static::assertSame($hash, $event->getHash());
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem())->remove(\sprintf('%s/media_event_*', sys_get_temp_dir()));
     }
 }

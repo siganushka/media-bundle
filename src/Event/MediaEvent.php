@@ -11,11 +11,18 @@ use Symfony\Contracts\EventDispatcher\Event;
 class MediaEvent extends Event
 {
     private readonly File $file;
-    private string $hash;
+    private readonly string $hash;
 
     public function __construct(private readonly Rule $rule, string|\SplFileInfo $file)
     {
         $this->file = self::getSymfonyFile($file);
+
+        $fileHash = @md5_file($this->file->getPathname()) ?: throw new \RuntimeException('Unable to hash file.');
+
+        // [important] The HASH is a snapshot of the source file, so in-place modifications
+        // by listeners (resize, optimize) never change it. The same source file will
+        // generate different HASH in different rules.
+        $this->hash = md5(\sprintf('%s_%32s', $rule->alias, $fileHash));
     }
 
     public function getRule(): Rule
@@ -30,15 +37,7 @@ class MediaEvent extends Event
 
     public function getHash(): string
     {
-        if (isset($this->hash)) {
-            return $this->hash;
-        }
-
-        $fileHash = @md5_file($this->file->getPathname()) ?: throw new \RuntimeException('Unable to hash file.');
-        $ruleHash = \sprintf('%s_%32s', $this->rule->alias, $fileHash);
-
-        // [important] The same source file will generate different HASH in different rules.
-        return $this->hash = md5($ruleHash);
+        return $this->hash;
     }
 
     public static function getSymfonyFile(string|\SplFileInfo $file): File

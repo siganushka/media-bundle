@@ -25,9 +25,11 @@ class MediaManager implements MediaManagerInterface
             $rule = $this->ruleRegistry->get($rule);
         }
 
-        $event = new MediaSaveEvent($rule, $file);
+        $file = MediaSaveEvent::getSymfonyFile($file);
 
         try {
+            $event = new MediaSaveEvent($rule, $file);
+
             $media = $this->repository->findOneByHash($event->getHash());
             if ($media) {
                 return $media->setLastUploadedAt(new \DateTimeImmutable());
@@ -38,7 +40,6 @@ class MediaManager implements MediaManagerInterface
 
             return $event->getMedia() ?? throw new \RuntimeException('Unable to save file.');
         } finally {
-            $file = $event->getFile();
             if ($file->isFile()) {
                 (new Filesystem())->remove($file->getPathname());
             }

@@ -131,6 +131,27 @@ class MediaManagerTest extends TestCase
         static::assertFileDoesNotExist($file);
     }
 
+    public function testSaveRemovesFileWhenListenerThrows(): void
+    {
+        $file = $this->createFile();
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(MediaSaveEvent::class, static function (): void {
+            throw new \RuntimeException('Unable to store file.');
+        });
+
+        try {
+            $manager = new MediaManager($this->createMock(RuleRegistry::class), $this->createMock(MediaRepository::class), $dispatcher);
+            $manager->save(new Rule('foo'), $file);
+
+            static::fail('Expected RuntimeException was not thrown.');
+        } catch (\RuntimeException $th) {
+            static::assertSame('Unable to store file.', $th->getMessage());
+        }
+
+        static::assertFileDoesNotExist($file);
+    }
+
     private function createFile(): string
     {
         $file = \sprintf('%s/media_manager_%s.jpg', sys_get_temp_dir(), uniqid());
