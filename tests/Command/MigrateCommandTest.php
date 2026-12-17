@@ -142,36 +142,47 @@ class MigrateCommandTest extends TestCase
             $factory->method('getAllMetadata')->willReturn([$metadata]);
 
             $countQuery = $this->createMock(Query::class);
-            $countQuery->method('getSingleScalarResult')->willReturn(3);
+            $countQuery->expects(static::once())->method('getSingleScalarResult')->willReturn('3');
 
-            $idsQuery1 = $this->createMock(Query::class);
-            $idsQuery1->method('getSingleColumnResult')->willReturn(['uuid-001', 'uuid-002', 'uuid-003']);
+            $countQb = $this->createMock(QueryBuilder::class);
+            $countQb->expects(static::once())->method('select')->with('COUNT(t.id)')->willReturnSelf();
+            $countQb->expects(static::once())->method('getQuery')->willReturn($countQuery);
 
-            $idsQuery2 = $this->createMock(Query::class);
-            $idsQuery2->method('getSingleColumnResult')->willReturn([]);
+            $firstIdsQuery = $this->createMock(Query::class);
+            $firstIdsQuery->expects(static::once())->method('getSingleColumnResult')->willReturn(['uuid-001', 'uuid-002', 'uuid-003']);
+
+            $firstIdsQb = $this->createMock(QueryBuilder::class);
+            $firstIdsQb->expects(static::once())->method('select')->with('t.id')->willReturnSelf();
+            $firstIdsQb->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+            $firstIdsQb->expects(static::once())->method('setMaxResults')->with(100)->willReturnSelf();
+            $firstIdsQb->expects(static::once())->method('getQuery')->willReturn($firstIdsQuery);
 
             $entitiesQuery = $this->createMock(Query::class);
-            $entitiesQuery->method('getResult')->willReturn([$item1, $item2, $alreadyMigrated]);
+            $entitiesQuery->expects(static::once())->method('getResult')->willReturn([$item1, $item2, $alreadyMigrated]);
 
-            $callIndex = 0;
+            $entitiesQb = $this->createMock(QueryBuilder::class);
+            $entitiesQb->expects(static::once())->method('where')->with('t.id IN (:ids)')->willReturnSelf();
+            $entitiesQb->expects(static::once())->method('setParameter')->with('ids', ['uuid-001', 'uuid-002', 'uuid-003'])->willReturnSelf();
+            $entitiesQb->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+            $entitiesQb->expects(static::once())->method('getQuery')->willReturn($entitiesQuery);
+
+            $secondIdsQuery = $this->createMock(Query::class);
+            $secondIdsQuery->expects(static::once())->method('getSingleColumnResult')->willReturn([]);
+
+            $secondIdsQb = $this->createMock(QueryBuilder::class);
+            $secondIdsQb->expects(static::once())->method('select')->with('t.id')->willReturnSelf();
+            $secondIdsQb->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+            $secondIdsQb->expects(static::once())->method('setMaxResults')->with(100)->willReturnSelf();
+            $secondIdsQb->expects(static::once())->method('where')->with('t.id > :lastId')->willReturnSelf();
+            $secondIdsQb->expects(static::once())->method('setParameter')->with('lastId', 'uuid-003')->willReturnSelf();
+            $secondIdsQb->expects(static::once())->method('getQuery')->willReturn($secondIdsQuery);
+
             $repository = $this->createMock(EntityRepository::class);
-            $repository->method('createQueryBuilder')->willReturnCallback(function () use (&$callIndex, $countQuery, $idsQuery1, $entitiesQuery, $idsQuery2): QueryBuilder {
-                ++$callIndex;
-                $qb = $this->createMock(QueryBuilder::class);
-                $qb->method('select')->willReturnSelf();
-                $qb->method('where')->willReturnSelf();
-                $qb->method('setParameter')->willReturnSelf();
-                $qb->method('orderBy')->willReturnSelf();
-                $qb->method('setMaxResults')->willReturnSelf();
-                $qb->method('getQuery')->willReturn(match ($callIndex) {
-                    1 => $countQuery,
-                    2 => $idsQuery1,
-                    3 => $entitiesQuery,
-                    default => $idsQuery2,
-                });
-
-                return $qb;
-            });
+            $repository->expects(static::exactly(4))
+                ->method('createQueryBuilder')
+                ->with('t')
+                ->willReturnOnConsecutiveCalls($countQb, $firstIdsQb, $entitiesQb, $secondIdsQb)
+            ;
 
             $entityManager = $this->createMock(EntityManagerInterface::class);
             $entityManager->method('getMetadataFactory')->willReturn($factory);
@@ -222,6 +233,175 @@ class MigrateCommandTest extends TestCase
         } finally {
             (new Filesystem())->remove($storageDir);
         }
+    }
+
+    public function testExecuteWhenEmpty(): void
+    {
+        $metadata = $this->createMock(ClassMetadata::class);
+        $metadata->method('getName')->willReturn(MigrateChildFixture::class);
+        $metadata->method('getPropertyAccessors')->willReturn([
+            'id' => null,
+            'legacyAvatar' => null,
+            'parentSingle' => null,
+        ]);
+        $metadata->method('getIdentifierFieldNames')->willReturn(['id']);
+
+        $factory = $this->createMock(ClassMetadataFactory::class);
+        $factory->method('getAllMetadata')->willReturn([$metadata]);
+
+        $countQuery = $this->createMock(Query::class);
+        $countQuery->expects(static::once())->method('getSingleScalarResult')->willReturn('0');
+
+        $countQb = $this->createMock(QueryBuilder::class);
+        $countQb->expects(static::once())->method('select')->with('COUNT(t.id)')->willReturnSelf();
+        $countQb->expects(static::once())->method('getQuery')->willReturn($countQuery);
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects(static::once())->method('createQueryBuilder')->with('t')->willReturn($countQb);
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getMetadataFactory')->willReturn($factory);
+        $entityManager->method('getClassMetadata')->with(MigrateChildFixture::class)->willReturn($metadata);
+        $entityManager->method('getRepository')->with(MigrateChildFixture::class)->willReturn($repository);
+        $entityManager->expects(static::never())->method('flush');
+        $entityManager->expects(static::never())->method('clear');
+
+        $registry = $this->createMock(ManagerRegistry::class);
+        $registry->method('getManagers')->willReturn([$entityManager]);
+        $registry->method('getManagerForClass')->with(MigrateChildFixture::class)->willReturn($entityManager);
+
+        $ruleRegistry = $this->createMock(RuleRegistry::class);
+        $ruleRegistry->method('aliases')->willReturn(['avatar']);
+
+        $command = new MigrateCommand($registry, $ruleRegistry, $this->createMock(MediaManagerInterface::class), sys_get_temp_dir());
+        $tester = new CommandTester($command);
+        $exitCode = $tester->execute([
+            'entity-class' => MigrateChildFixture::class,
+            'from-field' => 'legacyAvatar',
+            'to-field' => 'parentSingle',
+            'rule-alias' => 'avatar',
+        ]);
+
+        static::assertSame(Command::SUCCESS, $exitCode);
+        static::assertStringContainsString('A total of 0 items, 0 items was migrated.', $tester->getDisplay());
+    }
+
+    public function testFetchEntityBatchesWithSingleIdentifierAcrossMultipleBatches(): void
+    {
+        $e1 = new MigrateChildFixture('1');
+        $e2 = new MigrateChildFixture('2');
+        $e3 = new MigrateChildFixture('3');
+
+        // Batch 1 IDs: [1, 2]
+        $idsQuery1 = $this->createMock(Query::class);
+        $idsQuery1->expects(static::once())->method('getSingleColumnResult')->willReturn([1, 2]);
+        $idsQb1 = $this->createMock(QueryBuilder::class);
+        $idsQb1->expects(static::once())->method('select')->with('t.id')->willReturnSelf();
+        $idsQb1->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+        $idsQb1->expects(static::once())->method('setMaxResults')->with(2)->willReturnSelf();
+        $idsQb1->expects(static::never())->method('where');
+        $idsQb1->expects(static::once())->method('getQuery')->willReturn($idsQuery1);
+
+        $entitiesQuery1 = $this->createMock(Query::class);
+        $entitiesQuery1->expects(static::once())->method('getResult')->willReturn([$e1, $e2]);
+        $entitiesQb1 = $this->createMock(QueryBuilder::class);
+        $entitiesQb1->expects(static::once())->method('where')->with('t.id IN (:ids)')->willReturnSelf();
+        $entitiesQb1->expects(static::once())->method('setParameter')->with('ids', [1, 2])->willReturnSelf();
+        $entitiesQb1->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+        $entitiesQb1->expects(static::once())->method('getQuery')->willReturn($entitiesQuery1);
+
+        // Batch 2 IDs: [3] (where t.id > 2)
+        $idsQuery2 = $this->createMock(Query::class);
+        $idsQuery2->expects(static::once())->method('getSingleColumnResult')->willReturn([3]);
+        $idsQb2 = $this->createMock(QueryBuilder::class);
+        $idsQb2->expects(static::once())->method('select')->with('t.id')->willReturnSelf();
+        $idsQb2->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+        $idsQb2->expects(static::once())->method('setMaxResults')->with(2)->willReturnSelf();
+        $idsQb2->expects(static::once())->method('where')->with('t.id > :lastId')->willReturnSelf();
+        $idsQb2->expects(static::once())->method('setParameter')->with('lastId', 2)->willReturnSelf();
+        $idsQb2->expects(static::once())->method('getQuery')->willReturn($idsQuery2);
+
+        $entitiesQuery2 = $this->createMock(Query::class);
+        $entitiesQuery2->expects(static::once())->method('getResult')->willReturn([$e3]);
+        $entitiesQb2 = $this->createMock(QueryBuilder::class);
+        $entitiesQb2->expects(static::once())->method('where')->with('t.id IN (:ids)')->willReturnSelf();
+        $entitiesQb2->expects(static::once())->method('setParameter')->with('ids', [3])->willReturnSelf();
+        $entitiesQb2->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+        $entitiesQb2->expects(static::once())->method('getQuery')->willReturn($entitiesQuery2);
+
+        // Batch 3 IDs: [] (where t.id > 3)
+        $idsQuery3 = $this->createMock(Query::class);
+        $idsQuery3->expects(static::once())->method('getSingleColumnResult')->willReturn([]);
+        $idsQb3 = $this->createMock(QueryBuilder::class);
+        $idsQb3->expects(static::once())->method('select')->with('t.id')->willReturnSelf();
+        $idsQb3->expects(static::once())->method('orderBy')->with('t.id', 'ASC')->willReturnSelf();
+        $idsQb3->expects(static::once())->method('setMaxResults')->with(2)->willReturnSelf();
+        $idsQb3->expects(static::once())->method('where')->with('t.id > :lastId')->willReturnSelf();
+        $idsQb3->expects(static::once())->method('setParameter')->with('lastId', 3)->willReturnSelf();
+        $idsQb3->expects(static::once())->method('getQuery')->willReturn($idsQuery3);
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects(static::exactly(5))
+            ->method('createQueryBuilder')
+            ->with('t')
+            ->willReturnOnConsecutiveCalls($idsQb1, $entitiesQb1, $idsQb2, $entitiesQb2, $idsQb3)
+        ;
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->with(MigrateChildFixture::class)->willReturn($repository);
+
+        /** @var iterable<int, array<int, object>> $iterable */
+        $iterable = $this->invoke($this->createCommand(), 'fetchEntityBatches', $entityManager, MigrateChildFixture::class, ['id'], 2);
+        $batches = iterator_to_array($iterable);
+
+        static::assertSame([[$e1, $e2], [$e3]], $batches);
+    }
+
+    public function testFetchEntityBatchesWithCompositeIdentifiersAcrossMultipleBatches(): void
+    {
+        $e1 = new MigrateChildFixture('1');
+        $e2 = new MigrateChildFixture('2');
+        $e3 = new MigrateChildFixture('3');
+
+        // Batch 1 (offset 0, limit 2) -> returns 2 items (full batch, continues)
+        $query1 = $this->createMock(Query::class);
+        $query1->expects(static::once())->method('getResult')->willReturn([$e1, $e2]);
+        $qb1 = $this->createMock(QueryBuilder::class);
+        $qb1->expects(static::once())->method('setFirstResult')->with(0)->willReturnSelf();
+        $qb1->expects(static::once())->method('setMaxResults')->with(2)->willReturnSelf();
+        $orderCalls1 = [];
+        $qb1->expects(static::exactly(2))->method('addOrderBy')->willReturnCallback(static function (string $sort, string $order) use ($qb1, &$orderCalls1): QueryBuilder {
+            $orderCalls1[] = [$sort, $order];
+
+            return $qb1;
+        });
+        $qb1->expects(static::once())->method('getQuery')->willReturn($query1);
+
+        // Batch 2 (offset 2, limit 2) -> returns 1 item (< batchSize, terminates without 3rd query!)
+        $query2 = $this->createMock(Query::class);
+        $query2->expects(static::once())->method('getResult')->willReturn([$e3]);
+        $qb2 = $this->createMock(QueryBuilder::class);
+        $qb2->expects(static::once())->method('setFirstResult')->with(2)->willReturnSelf();
+        $qb2->expects(static::once())->method('setMaxResults')->with(2)->willReturnSelf();
+        $qb2->expects(static::exactly(2))->method('addOrderBy')->willReturnSelf();
+        $qb2->expects(static::once())->method('getQuery')->willReturn($query2);
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects(static::exactly(2))
+            ->method('createQueryBuilder')
+            ->with('t')
+            ->willReturnOnConsecutiveCalls($qb1, $qb2)
+        ;
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->with(MigrateChildFixture::class)->willReturn($repository);
+
+        /** @var iterable<int, array<int, object>> $iterable */
+        $iterable = $this->invoke($this->createCommand(), 'fetchEntityBatches', $entityManager, MigrateChildFixture::class, ['tenantId', 'code'], 2);
+        $batches = iterator_to_array($iterable);
+
+        static::assertSame([[$e1, $e2], [$e3]], $batches);
+        static::assertSame([['t.tenantId', 'ASC'], ['t.code', 'ASC']], $orderCalls1);
     }
 
     private function createCommand(?ManagerRegistry $registry = null, ?string $storageDir = null): MigrateCommand
