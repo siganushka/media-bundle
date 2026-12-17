@@ -46,6 +46,10 @@ class MediaResizeListener
         $imagick = new \Imagick($pathname);
 
         try {
+            // [important] Multi-frame image leaves the iterator at the last frame, so the
+            // metadata below is always read from the first frame.
+            $imagick->setIteratorIndex(0);
+
             $orientation = $imagick->getImageOrientation();
             $needsOrient = !\in_array($orientation, [\Imagick::ORIENTATION_UNDEFINED, \Imagick::ORIENTATION_TOPLEFT], true);
             if ($needsOrient) {
@@ -53,6 +57,8 @@ class MediaResizeListener
                     foreach ($imagick as $frame) {
                         $frame->autoOrient();
                     }
+
+                    $imagick->setIteratorIndex(0);
                 } else {
                     $imagick->autoOrient();
                 }

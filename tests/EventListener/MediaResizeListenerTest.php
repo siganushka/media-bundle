@@ -189,6 +189,36 @@ class MediaResizeListenerTest extends TestCase
         unlink($target);
     }
 
+    public function testResizeAnimatedGifByFirstFrameSize(): void
+    {
+        $target = \sprintf('%s/media_resize_anim_frames_%s.gif', sys_get_temp_dir(), uniqid());
+
+        $anim = new \Imagick();
+        $anim->setFormat('gif');
+        foreach ([[200, 100, 'red'], [120, 120, 'blue']] as [$width, $height, $color]) {
+            $frame = new \Imagick();
+            $frame->newImage($width, $height, new \ImagickPixel($color), 'gif');
+            $anim->addImage($frame);
+            $frame->clear();
+        }
+        $anim->writeImages($target, true);
+        $anim->clear();
+
+        $file = new \SplFileInfo($target);
+        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
+
+        $result = new \Imagick($target);
+        static::assertSame(2, $result->getNumberImages());
+
+        // The ratio is calculated from the first frame (200x100), so the result is 100x50.
+        $result->setIteratorIndex(0);
+        static::assertSame(100, $result->getImageWidth());
+        static::assertSame(50, $result->getImageHeight());
+        $result->clear();
+
+        unlink($target);
+    }
+
     public function testAutoOrientEvenWhenDimensionsWithinBounds(): void
     {
         $target = \sprintf('%s/media_resize_orient_only_%s.jpg', sys_get_temp_dir(), uniqid());
