@@ -26,8 +26,8 @@ class FileUtilsTest extends TestCase
 
     public function testCreateFromUrlWithEmptyUrlException(): void
     {
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Failed to initialize CURL.');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('URL should not be empty.');
 
         FileUtils::createFromUrl('');
     }
@@ -90,6 +90,16 @@ class FileUtilsTest extends TestCase
         @unlink($file);
     }
 
+    public function testCreateFromContentWithoutFileName(): void
+    {
+        $file = FileUtils::createFromContent('hello');
+
+        static::assertStringStartsWith('siganushka_media_', basename($file));
+        static::assertSame('hello', file_get_contents($file));
+
+        @unlink($file);
+    }
+
     public function testNormalizeFilename(): void
     {
         static::assertSame('php.jpg', FileUtils::normalizeFilename('php.jpg'));
@@ -100,6 +110,14 @@ class FileUtilsTest extends TestCase
         static::assertSame('a-b-c---d.jpg', FileUtils::normalizeFilename('a b c   d.jpg'));
         static::assertSame('中文-图片.jpg', FileUtils::normalizeFilename('/foo/bar/中文 图片.jpg'));
         static::assertSame('img-src=x-onerror=alert(1).pdf', FileUtils::normalizeFilename('<img src=x onerror="alert(1)">.pdf'));
+    }
+
+    public function testNormalizeFilenameWithInvalidUtf8(): void
+    {
+        $normalized = FileUtils::normalizeFilename("caf\xE9.jpg");
+
+        static::assertNotSame('', $normalized);
+        static::assertStringEndsWith('.jpg', $normalized);
     }
 
     public function testSplitNameAndExtension(): void

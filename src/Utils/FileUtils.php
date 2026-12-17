@@ -20,9 +20,8 @@ class FileUtils
      */
     public static function createFromUrl(string $url, int $timeout = 60): string
     {
-        $curl = curl_init();
-        if (false === $curl || '' === $url) {
-            throw new \RuntimeException('Failed to initialize CURL.');
+        if ('' === $url) {
+            throw new \InvalidArgumentException('URL should not be empty.');
         }
 
         $scheme = parse_url($url, \PHP_URL_SCHEME);
@@ -30,10 +29,23 @@ class FileUtils
             throw new \InvalidArgumentException('Invalid URL scheme.');
         }
 
-        $protocols = \CURLPROTO_HTTP | \CURLPROTO_HTTPS;
+        $curl = curl_init();
+        if (false === $curl) {
+            throw new \RuntimeException('Failed to initialize CURL.');
+        }
+
         curl_setopt($curl, \CURLOPT_URL, $url);
-        curl_setopt($curl, \CURLOPT_PROTOCOLS, $protocols);
-        curl_setopt($curl, \CURLOPT_REDIR_PROTOCOLS, $protocols);
+
+        // [important] The bitmask options are deprecated by libcurl, prefer the string ones when available.
+        if (\defined('CURLOPT_PROTOCOLS_STR')) {
+            curl_setopt($curl, (int) \constant('CURLOPT_PROTOCOLS_STR'), 'http,https');
+            curl_setopt($curl, (int) \constant('CURLOPT_REDIR_PROTOCOLS_STR'), 'http,https');
+        } else {
+            $protocols = \CURLPROTO_HTTP | \CURLPROTO_HTTPS;
+            curl_setopt($curl, \CURLOPT_PROTOCOLS, $protocols);
+            curl_setopt($curl, \CURLOPT_REDIR_PROTOCOLS, $protocols);
+        }
+
         curl_setopt($curl, \CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($curl, \CURLOPT_RETURNTRANSFER, true);
         curl_setopt($curl, \CURLOPT_FAILONERROR, false);
@@ -135,7 +147,7 @@ class FileUtils
     public static function normalizeFilename(string $filename, int $maxLength = 32): string
     {
         $basename = self::extractBasename($filename);
-        $basename = (string) preg_replace('/[\x00-\x1F\x7F<>:"\/\\\\|?*]+/u', '', $basename);
+        $basename = preg_replace('/[\x00-\x1F\x7F<>:"\/\\\\|?*]+/u', '', $basename) ?? $basename;
 
         [$name, $extension] = self::splitNameAndExtension($basename);
 
