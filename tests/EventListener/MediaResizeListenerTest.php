@@ -25,7 +25,7 @@ class MediaResizeListenerTest extends TestCase
         $this->listener = new MediaResizeListener(new NullLogger());
     }
 
-    public function testResizeImageresizeToMaxWidth(): void
+    public function testResizeImageToMaxWidth(): void
     {
         $origin = './tests/Fixtures/landscape.jpg';
         $target = \sprintf('%s/%s', sys_get_temp_dir(), pathinfo($origin, \PATHINFO_BASENAME));
@@ -72,7 +72,7 @@ class MediaResizeListenerTest extends TestCase
         unlink($target);
     }
 
-    public function testResizeImageresizeToMaxHeight(): void
+    public function testResizeImageToMaxHeight(): void
     {
         $origin = './tests/Fixtures/portrait.jpg';
         $target = \sprintf('%s/%s', sys_get_temp_dir(), pathinfo($origin, \PATHINFO_BASENAME));
