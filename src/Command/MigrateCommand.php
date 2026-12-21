@@ -178,9 +178,9 @@ class MigrateCommand extends Command
 
         $style = new SymfonyStyle($input, $output);
         /** @var string */
-        $anwser = $style->askQuestion($question);
+        $answer = $style->askQuestion($question);
 
-        return $anwser;
+        return $answer;
     }
 
     protected function createFile(string $value): string
