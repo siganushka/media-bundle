@@ -16,8 +16,8 @@
         "ext-fileinfo": "*",
         "doctrine/doctrine-bundle": "^2.18|^3.0",
         "knplabs/knp-components": "^5.0",
-        "siganushka/doctrine-contracts": "^1.3",
-        "siganushka/generic-bundle": "^1.3",
+        "siganushka/doctrine-contracts": "^1.3 || ^1.4",
+        "siganushka/generic-bundle": "^1.3 || ^1.4",
         "symfony/form": "^7.4|^8.0",
         "symfony/framework-bundle": "^7.4|^8.0",
         "symfony/mime": "^7.4|^8.0",
@@ -58,7 +58,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "1.3.x-dev"
+            "dev-main": "1.4.x-dev"
         }
     }
 }
