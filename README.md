@@ -13,6 +13,8 @@
 $ composer require siganushka/media-bundle
 ```
 
+> 本包在 `recipes-contrib` 中提供了配方。`Flex` 提示是否执行 `contrib` 配方时请选择 `y`（或先在 `composer.json` 中设置 `extra.symfony.allow-contrib: true`），否则不会生成配置文件与实体，且因 `media_class` 为必填项导致应用无法启动。
+
 ### 配置
 
 ```yaml
