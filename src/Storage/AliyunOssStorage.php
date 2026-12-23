@@ -21,7 +21,12 @@ class AliyunOssStorage extends AbstractStorage
     public readonly OssClient $client;
     public readonly bool $cname;
 
-    public function __construct(string $accessKeyId, string $accessKeySecret, public readonly string $endpoint, public readonly string $bucket, array $options = [])
+    public function __construct(
+        string $accessKeyId,
+        #[\SensitiveParameter] string $accessKeySecret,
+        public readonly string $endpoint,
+        public readonly string $bucket,
+        array $options = [])
     {
         if (!class_exists(OssClient::class)) {
             throw new \LogicException(\sprintf('The "%s" class requires the "aliyuncs/oss-sdk-php" component. Try running "composer require aliyuncs/oss-sdk-php".', self::class));
