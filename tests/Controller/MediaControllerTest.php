@@ -38,6 +38,7 @@ class MediaControllerTest extends TestCase
         $dto = new MediaQueryDto(name: 'foo');
         $page = new PageQueryDto(2, 15);
 
+        $query = $this->createMock(\Doctrine\ORM\Query::class);
         $qb = $this->createMock(\Doctrine\ORM\QueryBuilder::class);
         $repository = $this->createMock(MediaRepository::class);
         $repository->expects(static::once())
@@ -45,12 +46,19 @@ class MediaControllerTest extends TestCase
             ->with('m', $dto)
             ->willReturn($qb)
         ;
+        $repository->expects(static::once())
+            ->method('prepareQuery')
+            ->with($query)
+            ->willReturn($query)
+        ;
+
+        $qb->expects(static::once())->method('getQuery')->willReturn($query);
 
         $pagination = $this->createMock(PaginationInterface::class);
         $paginator = $this->createMock(PaginatorInterface::class);
         $paginator->expects(static::once())
             ->method('paginate')
-            ->with($qb, 2, 15)
+            ->with($query, 2, 15)
             ->willReturn($pagination)
         ;
 
