@@ -44,7 +44,8 @@ class MediaSaveListenerTest extends TestCase
         $event = new MediaSaveEvent(new Rule('foo'), new UploadedFile($target, 'My Photo.jpg', 'image/jpeg', null, true));
         $media = new TestMedia();
 
-        $this->createListener($media)($event);
+        $listener = $this->createListener($media);
+        $listener($event);
 
         static::assertSame('My-Photo.jpg', $media->getName());
     }
@@ -57,7 +58,8 @@ class MediaSaveListenerTest extends TestCase
         $event = new MediaSaveEvent(new Rule('foo'), new \SplFileInfo($target));
         $media = new TestMedia();
 
-        $this->createListener($media)($event);
+        $listener = $this->createListener($media);
+        $listener($event);
 
         static::assertSame('text/plain', $media->getMime());
         static::assertSame(5, $media->getBytes());
@@ -83,7 +85,8 @@ class MediaSaveListenerTest extends TestCase
         $naming = $this->createMock(NamingStrategy::class);
         $naming->method('getTargetFile')->willReturn('foo/bar.jpg');
 
-        (new MediaSaveListener($storage, $repository, $naming))($event);
+        $listener = new MediaSaveListener($storage, $repository, $naming);
+        $listener($event);
 
         static::assertSame($media, $event->getMedia());
         static::assertSame('landscape.jpg', $media->getName());

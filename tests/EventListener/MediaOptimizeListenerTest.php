@@ -17,7 +17,8 @@ class MediaOptimizeListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(static::never())->method('error');
 
-        (new MediaOptimizeListener($logger))(new MediaSaveEvent(new Rule('foo'), './tests/Fixtures/php.jpg'));
+        $listener = new MediaOptimizeListener($logger);
+        $listener(new MediaSaveEvent(new Rule('foo'), './tests/Fixtures/php.jpg'));
     }
 
     public function testLogErrorWhenOptimizeFails(): void
@@ -34,6 +35,7 @@ class MediaOptimizeListenerTest extends TestCase
             ->with('Error on optimize file.', static::isType('array'))
         ;
 
-        (new MediaOptimizeListener($logger))($event);
+        $listener = new MediaOptimizeListener($logger);
+        $listener($event);
     }
 }

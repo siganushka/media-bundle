@@ -33,7 +33,7 @@ class SiganushkaMediaExtensionTest extends TestCase
 
         /** @var Reference */
         $locator = $ruleRegistry->getArgument('$locator');
-        static::assertStringContainsString('service_locator', $locator->__toString());
+        static::assertStringContainsString('service_locator', (string) $locator);
 
         $migrateCommand = $container->findDefinition(MigrateCommand::class);
         static::assertSame('%siganushka_media.storage_dir%', $migrateCommand->getArgument('$storageDir'));

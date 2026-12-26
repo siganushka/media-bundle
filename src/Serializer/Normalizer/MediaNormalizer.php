@@ -26,7 +26,7 @@ class MediaNormalizer implements NormalizerInterface
     {
         $asReference = $context[self::AS_REFERENCE] ?? true;
         if ($asReference) {
-            return $object->__toString();
+            return (string) $object;
         }
 
         // Ignore id by default.

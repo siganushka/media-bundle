@@ -18,7 +18,7 @@ class MediaEventTest extends TestCase
         $file = new \SplFileInfo('./tests/Fixtures/php.jpg');
 
         $event = new MediaEvent($rule, $file);
-        static::assertSame('foo', $event->getRule()->__toString());
+        static::assertSame('foo', $event->getRule()->alias);
         static::assertSame('./tests/Fixtures/php.jpg', $event->getFile()->getPathname());
         static::assertSame('7e0bd17a39cf13a8db65d27fdc2de64c', $event->getHash());
     }

@@ -52,7 +52,7 @@ class MediaEvent extends Event
     public static function getName(string|Rule $rule): string
     {
         if ($rule instanceof Rule) {
-            $rule = $rule->__toString();
+            $rule = $rule->alias;
         }
 
         return \sprintf('%s.%s', static::class, $rule);

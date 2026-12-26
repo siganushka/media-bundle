@@ -14,19 +14,17 @@ use Siganushka\MediaBundle\Utils\FileUtils;
 
 class MediaResizeListenerTest extends TestCase
 {
-    protected MediaResizeListener $listener;
-
     protected function setUp(): void
     {
         if (!class_exists(\Imagick::class)) {
             static::markTestSkipped('Skip tests (Imagick not loaded).');
         }
-
-        $this->listener = new MediaResizeListener(new NullLogger());
     }
 
     public function testResizeImageToMaxWidth(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $origin = './tests/Fixtures/landscape.jpg';
         $target = \sprintf('%s/%s', sys_get_temp_dir(), pathinfo($origin, \PATHINFO_BASENAME));
 
@@ -41,28 +39,28 @@ class MediaResizeListenerTest extends TestCase
         static::assertSame(500, $width);
         static::assertSame(300, $height);
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo'), $file));
+        $listener(new MediaSaveEvent(new Rule('foo'), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(500, $width);
         static::assertSame(300, $height);
         static::assertSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 500), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 500), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(500, $width);
         static::assertSame(300, $height);
         static::assertSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 250), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 250), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(250, $width);
         static::assertSame(150, $height);
         static::assertNotSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 50), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 50), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(50, $width);
@@ -74,6 +72,8 @@ class MediaResizeListenerTest extends TestCase
 
     public function testResizeImageToMaxHeight(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $origin = './tests/Fixtures/portrait.jpg';
         $target = \sprintf('%s/%s', sys_get_temp_dir(), pathinfo($origin, \PATHINFO_BASENAME));
 
@@ -88,28 +88,28 @@ class MediaResizeListenerTest extends TestCase
         static::assertSame(300, $width);
         static::assertSame(500, $height);
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo'), $file));
+        $listener(new MediaSaveEvent(new Rule('foo'), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(300, $width);
         static::assertSame(500, $height);
         static::assertSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 500), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 500), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(300, $width);
         static::assertSame(500, $height);
         static::assertSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 250), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 250), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(150, $width);
         static::assertSame(250, $height);
         static::assertNotSame($size, $file->getSize());
 
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 50), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 50), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(30, $width);
@@ -121,13 +121,15 @@ class MediaResizeListenerTest extends TestCase
 
     public function testResizeBothWidthAndHeightInSinglePass(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $origin = './tests/Fixtures/portrait.jpg';
         $target = \sprintf('%s/media_resize_both_%s.jpg', sys_get_temp_dir(), uniqid());
         copy($origin, $target);
 
         $file = new \SplFileInfo($target);
         // portrait.jpg is 300x500; with maxWidth=200 and maxHeight=250, ratio is min(200/300, 250/500) = 0.5 -> 150x250
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 200, resizeToMaxHeight: 250), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 200, resizeToMaxHeight: 250), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(150, $width);
@@ -138,6 +140,8 @@ class MediaResizeListenerTest extends TestCase
 
     public function testAutoOrientBeforeResizing(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $target = \sprintf('%s/media_resize_orient_%s.jpg', sys_get_temp_dir(), uniqid());
         $imagick = new \Imagick('./tests/Fixtures/landscape.jpg');
         // landscape.jpg is 500x300; attach EXIF Orientation=6 (90° CW) so visual size is 300x500
@@ -148,7 +152,7 @@ class MediaResizeListenerTest extends TestCase
         $imagick->clear();
 
         $file = new \SplFileInfo($target);
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 250), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxHeight: 250), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(150, $width);
@@ -163,6 +167,8 @@ class MediaResizeListenerTest extends TestCase
 
     public function testResizeAnimatedGifPreservesFrames(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $target = \sprintf('%s/media_resize_anim_%s.gif', sys_get_temp_dir(), uniqid());
 
         $anim = new \Imagick();
@@ -178,7 +184,7 @@ class MediaResizeListenerTest extends TestCase
         $anim->clear();
 
         $file = new \SplFileInfo($target);
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
 
         $result = new \Imagick($target);
         static::assertSame(2, $result->getNumberImages());
@@ -191,6 +197,8 @@ class MediaResizeListenerTest extends TestCase
 
     public function testResizeAnimatedGifByFirstFrameSize(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $target = \sprintf('%s/media_resize_anim_frames_%s.gif', sys_get_temp_dir(), uniqid());
 
         $anim = new \Imagick();
@@ -205,7 +213,7 @@ class MediaResizeListenerTest extends TestCase
         $anim->clear();
 
         $file = new \SplFileInfo($target);
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 100), $file));
 
         $result = new \Imagick($target);
         static::assertSame(2, $result->getNumberImages());
@@ -221,6 +229,8 @@ class MediaResizeListenerTest extends TestCase
 
     public function testAutoOrientEvenWhenDimensionsWithinBounds(): void
     {
+        $listener = new MediaResizeListener(new NullLogger());
+
         $target = \sprintf('%s/media_resize_orient_only_%s.jpg', sys_get_temp_dir(), uniqid());
         $imagick = new \Imagick('./tests/Fixtures/landscape.jpg');
         $exif = "Exif\0\0".pack('a2vV', 'II', 42, 8).pack('v', 1).pack('vvVV', 0x0112, 3, 1, \Imagick::ORIENTATION_RIGHTTOP).pack('V', 0);
@@ -230,7 +240,7 @@ class MediaResizeListenerTest extends TestCase
         $imagick->clear();
 
         $file = new \SplFileInfo($target);
-        $this->listener->__invoke(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 1000, resizeToMaxHeight: 1000), $file));
+        $listener(new MediaSaveEvent(new Rule('foo', resizeToMaxWidth: 1000, resizeToMaxHeight: 1000), $file));
 
         [$width, $height] = FileUtils::getImageSize($file);
         static::assertSame(300, $width);
@@ -253,6 +263,7 @@ class MediaResizeListenerTest extends TestCase
             ->with('Error on resize file.', static::isType('array'))
         ;
 
-        (new MediaResizeListener($logger))($event);
+        $listener = new MediaResizeListener($logger);
+        $listener($event);
     }
 }

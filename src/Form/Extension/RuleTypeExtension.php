@@ -27,7 +27,7 @@ class RuleTypeExtension extends AbstractTypeExtension
     {
         $view->vars['style'] = $options['style'];
         $view->vars['icon'] = $options['icon'];
-        $view->vars['rule'] = $options['rule']?->__toString();
+        $view->vars['rule'] = $options['rule']?->alias;
         $view->vars['accept'] = $options['rule'] ? self::getAcceptFromFile($options['rule']->getConstraint()) : '*';
     }
 

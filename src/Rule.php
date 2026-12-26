@@ -25,6 +25,9 @@ final class Rule implements \Stringable
         return (new \ReflectionClass($this->constraint))->newInstanceArgs($this->constraintOptions);
     }
 
+    /**
+     * @deprecated since 1.4, use $alias instead, will be removed in 2.0
+     */
     public function __toString(): string
     {
         return $this->alias;

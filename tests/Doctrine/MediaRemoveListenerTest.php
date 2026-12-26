@@ -20,7 +20,8 @@ class MediaRemoveListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(static::never())->method('error');
 
-        (new MediaRemoveListener($storage, $logger))(new TestMedia());
+        $listener = new MediaRemoveListener($storage, $logger);
+        $listener(new TestMedia());
     }
 
     public function testDeleteMediaFile(): void
@@ -37,7 +38,8 @@ class MediaRemoveListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(static::never())->method('error');
 
-        (new MediaRemoveListener($storage, $logger))($media);
+        $listener = new MediaRemoveListener($storage, $logger);
+        $listener($media);
     }
 
     public function testIgnoreStorageException(): void
@@ -57,7 +59,8 @@ class MediaRemoveListenerTest extends TestCase
             ->with(static::stringContains('Unable to delete media file'))
         ;
 
-        (new MediaRemoveListener($storage, $logger))($media);
+        $listener = new MediaRemoveListener($storage, $logger);
+        $listener($media);
 
         static::assertSame('http://localhost/foo/bar.jpg', $media->getUrl());
     }
