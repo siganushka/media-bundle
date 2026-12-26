@@ -42,7 +42,7 @@ class MediaControllerTest extends TestCase
         $qb = $this->createMock(\Doctrine\ORM\QueryBuilder::class);
         $repository = $this->createMock(MediaRepository::class);
         $repository->expects(static::once())
-            ->method('createQueryBuilderFromDto')
+            ->method('createQueryBuilderWithQueryDto')
             ->with('m', $dto)
             ->willReturn($qb)
         ;

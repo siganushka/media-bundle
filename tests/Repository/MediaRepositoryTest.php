@@ -45,21 +45,6 @@ class MediaRepositoryTest extends TestCase
         );
     }
 
-    public function testCreateQueryBuilderWithOrderBy(): void
-    {
-        $repository = $this->createRepository(TestMedia::class);
-
-        static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.uploadedAt DESC, m.id DESC',
-            $repository->createQueryBuilderWithOrderBy('m')->getDQL()
-        );
-
-        static::assertSame(
-            'SELECT m FROM Siganushka\MediaBundle\Tests\Fixtures\TestMedia m ORDER BY m.uploadedAt ASC, m.id ASC',
-            $repository->createQueryBuilderWithOrderBy('m', orderBy: \SortDirection::Ascending)->getDQL()
-        );
-    }
-
     /**
      * @param class-string<TestMedia> $entityClass
      */

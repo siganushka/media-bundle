@@ -24,26 +24,22 @@ class MediaRepository extends GenericEntityRepository
         return $this->findOneBy(compact('hash'));
     }
 
-    public function createQueryBuilderWithOrderBy(string $alias, ?string $indexBy = null, \SortDirection|string $orderBy = 'DESC'): QueryBuilder
+    #[\Override]
+    public function createQueryBuilderWithQueryDto(string $alias, object $dto): QueryBuilder
     {
-        // Compatible with doctrine/orm > 3.7.0
-        if ($orderBy instanceof \SortDirection) {
-            $orderBy = \SortDirection::Ascending === $orderBy ? 'ASC' : 'DESC';
-        }
+        \assert($dto instanceof MediaQueryDto);
 
-        return parent::createQueryBuilderWithOrderBy($alias, $indexBy, $orderBy)
-            ->orderBy(\sprintf('%s.uploadedAt', $alias), $orderBy)
-            ->addOrderBy(\sprintf('%s.id', $alias), $orderBy)
+        return parent::createQueryBuilderWithQueryDto($alias, $dto)
+            ->orderBy(\sprintf('%s.uploadedAt', $alias), 'DESC')
+            ->addOrderBy(\sprintf('%s.id', $alias), 'DESC')
         ;
     }
 
+    /**
+     * @deprecated since 1.4, use createQueryBuilderWithQueryDto() instead.
+     */
     public function createQueryBuilderFromDto(string $alias, MediaQueryDto $dto): QueryBuilder
     {
-        $criteria = self::createCriteriaFromDto($dto);
-
-        $qb = $this->createQueryBuilderWithOrderBy($alias);
-        $qb->addCriteria($criteria);
-
-        return $qb;
+        return $this->createQueryBuilderWithQueryDto($alias, $dto);
     }
 }
